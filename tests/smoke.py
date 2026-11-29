@@ -15,7 +15,7 @@ def check(name, ok, detail=""):
     if not ok: failures.append(name)
 
 def add(pg, title, size=1):
-    pg.fill("#name", title); pg.click(f".sizes button:nth-child({size})"); pg.click(".add"); pg.wait_for_timeout(350)
+    pg.fill("#name", title); pg.click(f".sizes button:nth-child({size})"); pg.click("#addBtn"); pg.wait_for_timeout(350)
 def hold_clear(pg):
     pg.hover(".blk"); pg.mouse.down(); pg.wait_for_timeout(800); pg.mouse.up(); pg.wait_for_timeout(1300)
 
@@ -44,7 +44,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": 500, "height": 900})
     pg.set_content(f'<iframe id="f" style="width:420px;height:800px" sandbox="allow-scripts" srcdoc="{html.escape(prev, quote=True)}"></iframe>')
     pg.wait_for_timeout(400); fr = pg.frame_locator("#f")
-    fr.locator("#name").fill("Via button"); fr.locator(".add").click(); pg.wait_for_timeout(300)
+    fr.locator("#name").fill("Via button"); fr.locator("#addBtn").click(); pg.wait_for_timeout(300)
     fr.locator("#name").fill("Via enter"); fr.locator("#name").press("Enter"); pg.wait_for_timeout(300)
     check("sandboxed preview: add via button and Enter", fr.locator(".blk").count() == 2)
     pg.close()
@@ -168,6 +168,70 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_timeout(300); pg.click("#starBtn")
     check("bad rewards data is ignored on load", "0 / 500" in pg.inner_text(Z) and "Claimed" not in pg.inner_text(Z))
     check("rewards: no page errors", not errs, errs)
+    ctx.close()
+
+    # 9. custom rewards, repeat claims, vouchers and sharing
+    seed_t = [{"id": f"q{i}", "title": t, "size": z, "day": "2026-12-02", "done": True}
+              for i, (t, z) in enumerate([("Wash car", 2), ("Mow lawn", 1), ("Fold <b>towels</b>", 2), ("Read 'book'", 1)])]
+    seed_s = [{"id": t["id"], "d": "2026-12-02", "n": t["size"]} for t in seed_t]
+    share = """window.__shared=[];navigator.canShare=function(){return true};
+      navigator.share=function(d){window.__shared.push({title:d.title,text:d.text,files:(d.files||[]).map(function(f){return f.name+':'+f.type+':'+f.size})});return Promise.resolve()};"""
+    ctx = b.new_context(timezone_id="UTC", viewport={"width": 400, "height": 900}); pg = ctx.new_page(); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script(share + "if(!localStorage.getItem('blocks:v2')){localStorage.setItem('blocks:v2',%s);localStorage.setItem('blocks:stars:v1',%s)}"
+                       % (json.dumps(json.dumps(seed_t)), json.dumps(json.dumps(seed_s))))
+    pg.clock.install(time=dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc)); pg.goto(LOCKED); pg.wait_for_timeout(300)
+    pg.click("#starBtn"); pg.wait_for_timeout(200)
+    pg.click("#rAdd")
+    check("custom reward needs a name", pg.inner_text("#rMsg") == "Give the reward a name.")
+    pg.fill("#rName", "Movie <i>night</i>"); pg.fill("#rCost", "0"); pg.press("#rCost", "Enter")
+    check("custom reward needs a valid star value", "whole number" in pg.inner_text("#rMsg"))
+    pg.fill("#rEmo", "🎬"); pg.fill("#rCost", "3"); pg.press("#rName", "Enter"); pg.wait_for_timeout(100)
+    C = ".rw[data-reward^='c']"
+    check("custom reward added with emoji, escaped name and value", pg.locator(C).count() == 1 and pg.locator(C + " .sh i").count() == 0
+          and "🎬 Movie <i>night</i>" in pg.inner_text(C) and "0 / 3" in pg.inner_text(C))
+    pg.fill("#rName", "Plain"); pg.fill("#rCost", "2"); pg.click("#rAdd"); pg.wait_for_timeout(100)
+    check("emoji defaults to a gift", "🎁 Plain" in pg.inner_text(".rw[data-reward^='c']:nth-child(4)"))
+    pg.click(C + ":nth-child(3) [data-pick]"); pg.click("[data-alloc='q0']"); pg.click("[data-alloc='q1']")
+    pg.click(C + ":nth-child(3) [data-claim]"); pg.wait_for_timeout(200)
+    pg.click(C + ":nth-child(3) [data-pick]"); pg.click("[data-alloc='q2']"); pg.click("[data-alloc='q3']")
+    pg.click(C + ":nth-child(3) [data-claim]"); pg.wait_for_timeout(200)
+    check("custom reward can be claimed more than once", pg.locator("#vList button").count() == 2 and pg.is_visible("#vSec"))
+    pg.click(C + ":nth-child(3) [data-voucher]"); pg.wait_for_timeout(300)
+    vt = pg.inner_text("#voucher")
+    check("voucher shows reward, star value and earning tasks", pg.is_visible("#voucher") and "Movie <i>night</i>" in vt and "★ 3 stars" in vt
+          and "Fold <b>towels</b>" in vt and "Read 'book'" in vt and "Wash car" not in vt, vt)
+    pg.click("#vShare"); pg.wait_for_timeout(300)
+    sh = pg.evaluate("window.__shared")
+    check("Share hands text and a PNG image to the share sheet", len(sh) == 1 and "Movie <i>night</i>" in sh[0]["text"] and "★ 3" in sh[0]["text"]
+          and "• Fold <b>towels</b> (★ 2)" in sh[0]["text"] and sh[0]["files"] and sh[0]["files"][0].startswith("voucher.png:image/png:"), sh)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
+    check("Escape closes the voucher", not pg.is_visible("#voucher"))
+    pg.click("#vList button:last-child"); pg.wait_for_timeout(200)
+    check("older voucher lists its own tasks", "Wash car" in pg.inner_text("#vTasks") and "Mow lawn" in pg.inner_text("#vTasks"))
+    pg.click("#vClose")
+    pg.click(C + ":nth-child(3) [data-rmr]"); pg.wait_for_timeout(100)
+    check("removing a reward asks for a second tap", pg.locator(C).count() == 2 and "Tap again" in pg.inner_text(C + ":nth-child(3)"))
+    pg.click(C + ":nth-child(3) [data-rmr]"); pg.wait_for_timeout(100)
+    check("removed reward is gone but its vouchers stay", pg.locator(C).count() == 1 and pg.locator("#vList button").count() == 2)
+    pg.reload(); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("custom rewards and vouchers persist", pg.locator(C).count() == 1 and pg.locator("#vList button").count() == 2)
+    pg.evaluate("localStorage.setItem('blocks:rewards:v1',JSON.stringify({custom:[{id:'treat',l:'dup',c:1},{id:'ok1',l:'Fine',c:7},{id:'b1',l:'',c:2},{id:'b2',l:'No',c:1.5},{id:'<x>',l:'Bad',c:2}],claims:[{id:'v1',r:'gone1',l:'Old <b>',e:'x',c:9,d:'2026-11-01',n:9,tasks:[{t:'ok',n:2},{t:5,n:1},{t:'big',n:9}]}]}))")
+    pg.wait_for_timeout(300); pg.reload(); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("bad custom rewards are dropped on load", pg.locator(C).count() == 0 and pg.locator("[data-reward='ok1']").count() == 1 and pg.locator("[data-reward]").count() == 3)
+    pg.click("#vList button"); pg.wait_for_timeout(200)
+    check("vouchers for deleted rewards still open, with bad task rows dropped", pg.inner_text("#vTitle") == "Old <b>" and pg.locator("#vTasks li").count() == 1)
+    check("vouchers: no page errors", not errs, errs)
+    ctx.close()
+
+    # 10. share fallback where the share sheet is unavailable
+    ctx = b.new_context(viewport={"width": 400, "height": 900}); pg = ctx.new_page()
+    pg.add_init_script("delete Navigator.prototype.share;Object.defineProperty(navigator,'clipboard',{value:{writeText:function(){return Promise.reject(new Error('no'))}}});"
+                       "localStorage.setItem('blocks:rewards:v1',JSON.stringify({claims:[{id:'v1',r:'treat',d:'2026-11-01',n:4}]}))")
+    pg.goto(LOCKED); pg.click("#starBtn"); pg.click("#vList button"); pg.wait_for_timeout(200)
+    check("pre-voucher claims open with reward details", pg.inner_text("#vTitle") == "Treat" and "not recorded" in pg.inner_text("#vTasks"))
+    pg.click("#vShare"); pg.wait_for_timeout(200)
+    check("no share sheet or clipboard: suggests a screenshot", "screenshot" in pg.inner_text("#vMsg"))
     ctx.close()
     b.close()
 
