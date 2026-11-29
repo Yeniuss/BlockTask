@@ -5,6 +5,7 @@ A single-file HTML app. You add tasks, pick a size (1-4 blocks), and each task b
 ## Files
 - `src/blocks.html` is the ONLY file to edit. It holds all HTML, CSS and JS and includes the CSP meta tag.
 - `build.py` writes `dist/blocks.html` (locked, for Home Assistant) and `dist/blocks-preview.html` (same, CSP tag removed, for chat or artifact previews). Never edit `dist/` by hand.
+- `docs/screenshots.py` regenerates the README screenshots in `docs/screenshots/` from sample data. Rerun it after visible UI changes.
 - `tests/smoke.py` runs headless Chromium checks. Run `python3 build.py && python3 tests/smoke.py` after every change; add a check for any new behaviour. The tests need Playwright for Python; where a Chromium for Playwright is already installed (cloud sessions), pip-install the matching Playwright version instead of running `playwright install`.
 
 ## Hard rules
