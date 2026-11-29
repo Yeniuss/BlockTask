@@ -207,12 +207,15 @@ var SK="blocks:stars:v1",stars=arr(SK).filter(function(s){return s&&IDRE.test(St
 var gone={};tasks.forEach(function(t){if(t.hid)gone[t.id]=1});tasks=tasks.filter(function(t){return!gone[t.id]});stars=stars.filter(function(s){return!gone[s.id]});
 var REWARDS=[
   {id:"treat",l:"Treat",e:"🍦",c:4},{id:"snack",l:"Favourite snack",e:"🍫",c:5},{id:"coffee",l:"Fancy coffee",e:"☕",c:6},
-  {id:"episode",l:"Guilt-free episode",e:"📺",c:8},{id:"bath",l:"Long bath",e:"🛁",c:10},{id:"games",l:"Hour of games",e:"🎮",c:12},
-  {id:"bakery",l:"Bakery trip",e:"🧁",c:30},{id:"takeaway",l:"Takeaway night",e:"🍕",c:40},{id:"movie",l:"Movie night",e:"🎬",c:50},
-  {id:"sleepin",l:"Sleep-in",e:"😴",c:60},{id:"book",l:"New book",e:"📚",c:70},{id:"bowling",l:"Bowling or mini golf",e:"🎳",c:120},
-  {id:"dinner",l:"Dinner out",e:"🍽️",c:150},{id:"massage",l:"Massage",e:"💆",c:200},{id:"wishlist",l:"Wishlist item",e:"🛍️",c:250},
-  {id:"daytrip",l:"Day trip",e:"🌳",c:300},{id:"concert",l:"Concert or show",e:"🎟️",c:450},{id:"zoo",l:"Zoo visit",e:"🦁",c:500},
-  {id:"themepark",l:"Theme park day",e:"🎢",c:600},{id:"weekend",l:"Weekend away",e:"🏕️",c:1000}],RK="blocks:rewards:v1",pick=null,justClaimed=null,lastClaim=null,rmArm=null,CUSTOM=[],vCur=null,vFrom=null;
+  {id:"music",l:"Music on headphones",e:"🎧",c:7},{id:"episode",l:"Guilt-free episode",e:"📺",c:8},{id:"bath",l:"Long bath",e:"🛁",c:10},
+  {id:"quiet",l:"Cosy quiet hour",e:"🧸",c:10},{id:"games",l:"Hour of games",e:"🎮",c:12},
+  {id:"fidget",l:"New fidget toy",e:"🌀",c:25},{id:"bakery",l:"Bakery trip",e:"🧁",c:30},{id:"takeaway",l:"Takeaway night",e:"🍕",c:40},
+  {id:"puzzle",l:"New puzzle",e:"🧩",c:45},{id:"movie",l:"Movie night",e:"🎬",c:50},{id:"sleepin",l:"Sleep-in",e:"😴",c:60},{id:"book",l:"New book",e:"📚",c:70},
+  {id:"bowling",l:"Bowling or mini golf",e:"🎳",c:120},{id:"dinner",l:"Dinner out",e:"🍽️",c:150},{id:"lego",l:"Lego set",e:"🧱",c:180},
+  {id:"massage",l:"Massage",e:"💆",c:200},{id:"wishlist",l:"Wishlist item",e:"🛍️",c:250},{id:"daytrip",l:"Day trip",e:"🌳",c:300},
+  {id:"planetarium",l:"Planetarium visit",e:"🌌",c:350},
+  {id:"aquarium",l:"Aquarium visit",e:"🐠",c:450},{id:"zoo",l:"Zoo visit",e:"🦁",c:500},{id:"train",l:"Train ride day",e:"🚂",c:550},
+  {id:"themepark",l:"Theme park day",e:"🎢",c:600},{id:"spa",l:"Spa day",e:"🧖",c:800},{id:"weekend",l:"Weekend away",e:"🏕️",c:1000}],RK="blocks:rewards:v1",pick=null,justClaimed=null,lastClaim=null,rmArm=null,CUSTOM=[],vCur=null,vFrom=null;
 function allR(){return REWARDS.concat(CUSTOM)}
 function rew(id){return allR().filter(function(r){return r.id===id})[0]}
 function str(x,max){return typeof x==="string"&&x.trim()?x.trim().slice(0,max):""}
