@@ -31,8 +31,8 @@ def unlock(pg, card):
 def reveal(pg, sel):
     # Open the collapsed reward tier that holds sel, if it is hidden.
     if pg.locator(sel).count() and not pg.is_visible(sel):
-        tid = pg.evaluate("s => document.querySelector(s).closest('.tier').dataset.tier", sel)
-        pg.click(f"[data-tier-btn='{tid}']"); pg.wait_for_timeout(50)
+        tid = pg.evaluate("s => { const t = document.querySelector(s).closest('.tier'); return t && t.dataset.tier }", sel)
+        if tid: pg.click(f"[data-tier-btn='{tid}']"); pg.wait_for_timeout(50)
 STORAGE_JS = "JSON.stringify(Object.assign({},localStorage))"
 # Read-only start-up script: records the storage each load starts with, so reload() can
 # tell when the test browser handed the page out-of-date storage.
@@ -77,6 +77,13 @@ with sync_playwright() as p:
         pg_.add_init_script(BOOT)
         return pg_
     b.new_context, b.new_page = new_context, new_page
+    # Reward tiers start collapsed, so a click on something inside one opens its tier first,
+    # the way a person would. Checks about tiers themselves look at visibility, not clicks.
+    from playwright.sync_api import Page
+    _click = Page.click
+    def click(self, selector, *a, **k):
+        reveal(self, selector); return _click(self, selector, *a, **k)
+    Page.click = click
 
     # 1. core flow
     pg = b.new_page(viewport={"width": 390, "height": 844}); errs = []
@@ -421,18 +428,20 @@ with sync_playwright() as p:
     def opened():
         return {t.get_attribute("data-tier-btn"): t.get_attribute("aria-expanded") == "true" for t in pg.query_selector_all("[data-tier-btn]")}
     hdr = lambda t: " ".join(pg.inner_text(f"[data-tier-btn='{t}']").split())
-    check("tiers: Small open, Medium, Big and Stretch collapsed", opened() == {"small": True, "medium": False, "big": False, "stretch": False}, opened())
-    check("collapsed tier hides its rewards", not pg.is_visible("[data-reward='zoo']") and pg.is_visible("[data-reward='treat']"))
+    check("tiers: all collapsed when the Stars screen opens", opened() == {"small": False, "medium": False, "big": False, "stretch": False}, opened())
+    check("collapsed tiers hide their rewards", not pg.is_visible("[data-reward='zoo']") and not pg.is_visible("[data-reward='treat']"))
     check("tier headers show count and star range", "Small 8 rewards · ★ 4–12" in hdr("small") and "Stretch 6 rewards · ★ 450–1000" in hdr("stretch"), [hdr("small"), hdr("stretch")])
     pg.click("[data-tier-btn='stretch']"); pg.wait_for_timeout(50)
     check("tapping a header opens the tier", pg.is_visible("[data-reward='zoo']") and opened()["stretch"])
+    pg.click("[data-tier-btn='small']"); pg.wait_for_timeout(50)
+    check("tapping Small's header opens it", pg.is_visible("[data-reward='treat']") and opened()["small"])
     pg.click("[data-tier-btn='small']"); pg.wait_for_timeout(50)
     check("tapping an open header collapses it", not pg.is_visible("[data-reward='treat']") and not opened()["small"])
     pg.click("[data-reward='zoo'] [data-pick]"); pg.click("[data-alloc='z1']"); pg.wait_for_timeout(50)
     check("tier header shows rewards in progress", "1 in progress" in hdr("stretch"))
     reload(pg); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
-    check("tier with a reward in progress opens by itself", opened()["stretch"] and pg.is_visible("[data-reward='zoo']"))
-    check("tier open state resets on reload", opened()["small"])
+    check("a tier with a reward in progress stays collapsed and says so", not opened()["stretch"] and not pg.is_visible("[data-reward='zoo']") and "1 in progress" in hdr("stretch"))
+    check("tier open state resets on reload", not any(opened().values()), opened())
     pg.click("[data-reward='zoo'] [data-unalloc]"); pg.click("[data-reward='treat'] [data-pick]"); pg.click("[data-alloc='z1']"); pg.wait_for_timeout(50)
     check("tier header flags a reward ready to unlock", "1 ready to unlock" in hdr("small"), hdr("small"))
     pg.click("[data-tier-btn='big']"); pg.wait_for_timeout(50)
@@ -556,7 +565,7 @@ with sync_playwright() as p:
     pg.click("[data-restore]"); pg.wait_for_timeout(50)
     check("showing hidden rewards clears the tailoring message", pg.inner_text("#tailorMsg") == "" and pg.locator("[data-reward='lego']").count() == 1)
     # 9. tier open/closed choices survive tailoring
-    pg.click("[data-tier-btn='small']"); pg.click("[data-tier-btn='stretch']"); pg.wait_for_timeout(50)
+    for t in ("small", "stretch", "small"): pg.click(f"[data-tier-btn='{t}']"); pg.wait_for_timeout(50)  # open both, close Small
     tailor_with(pg)
     check("tailoring keeps the tiers you opened and closed",
           pg.get_attribute("[data-tier-btn='small']", "aria-expanded") == "false" and pg.get_attribute("[data-tier-btn='stretch']", "aria-expanded") == "true")

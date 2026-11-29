@@ -470,8 +470,10 @@ function renderRewards(){
     h+="</div>";cards[r.id]=h});
   var groups=TIERS.map(function(t){return{t:t,rs:allR().filter(function(r){return tierOf(r)===t.id})}});
   groups.forEach(function(g){if(!g.rs.length)return;
-    var busyN=0,readyN=0,auto=g.t.id==="small";
-    g.rs.forEach(function(r){var a=AL[r.id]||none;if(a.n>=r.c)readyN++;else if(a.n>0)busyN++;if(a.n>0||pick===r.id||justClaimed===r.id||rmArm===r.id)auto=true});
+    // Tiers start collapsed; the header shows what's in progress. A tier opens by itself only while
+    // something the user just did inside it is showing (a picker, a Remove to confirm, an unlock note).
+    var busyN=0,readyN=0,auto=false;
+    g.rs.forEach(function(r){var a=AL[r.id]||none;if(a.n>=r.c)readyN++;else if(a.n>0)busyN++;if(pick===r.id||justClaimed===r.id||rmArm===r.id)auto=true});
     var open=g.t.id in tierOpen?tierOpen[g.t.id]:auto;tierNow[g.t.id]=open;
     var cs=g.rs.map(function(r){return r.c}),lo=Math.min.apply(null,cs),hi=Math.max.apply(null,cs);
     var st=readyN?"<span class='tstat gold'>"+readyN+" ready to unlock</span>":busyN?"<span class='tstat mute'>"+busyN+" in progress</span>":"";
