@@ -33,16 +33,38 @@ def reveal(pg, sel):
     if pg.locator(sel).count() and not pg.is_visible(sel):
         tid = pg.evaluate("s => document.querySelector(s).closest('.tier').dataset.tier", sel)
         pg.click(f"[data-tier-btn='{tid}']"); pg.wait_for_timeout(50)
+def reload(pg):
+    # Give the browser a moment to finish saving before reloading. Straight after a save,
+    # the test browser can hand the reloaded page the old storage.
+    pg.wait_for_timeout(1000); pg.reload()
 def seed_storage(ctx, items):
-    # Seed once from a throwaway page. An init script would re-run on reload and can
-    # overwrite what the app saved (it sometimes sees empty storage on file:// reloads).
-    sp = ctx.new_page(); sp.goto(LOCKED)
-    sp.evaluate("d => { for (const k in d) localStorage.setItem(k, d[k]) }", items); sp.close()
+    # Seed from a start-up script in the test's own page, once per tab (see SKIP_SETUP).
+    # (Writing from a separate page was unreliable: storage writes reach other pages
+    # asynchronously and can be lost.)
+    ctx.add_init_script("if(location.protocol==='file:'&&window.name.indexOf('|seed')<0){window.name+='|seed';var d=%s;for(var k in d)localStorage.setItem(k,d[k])}"
+                        % json.dumps(items))
+
 def hold_clear(pg):
     pg.hover(".blk"); pg.mouse.down(); pg.wait_for_timeout(800); pg.mouse.up(); pg.wait_for_timeout(1300)
 
 with sync_playwright() as p:
     b = p.chromium.launch()
+    # The app asks its setup questions on first open. Most checks aren't about that,
+    # so pages start with setup already skipped unless created with setup=True.
+    # Start-up scripts must only touch storage on a tab's first load: touching it while a page
+    # reloads can hand the reloaded page out-of-date storage. window.name marks what has run.
+    SKIP_SETUP = ("if(location.protocol==='file:'&&window.name.indexOf('|sk')<0){window.name+='|sk';"
+                  "try{if(!localStorage.getItem('blocks:prefs:v1'))localStorage.setItem('blocks:prefs:v1',JSON.stringify({skipped:true}))}catch(e){}}")
+    _new_context, _new_page = b.new_context, b.new_page
+    def new_context(*a, setup=False, **k):
+        c = _new_context(*a, **k)
+        if not setup: c.add_init_script(SKIP_SETUP)
+        return c
+    def new_page(*a, setup=False, **k):
+        pg_ = _new_page(*a, **k)
+        if not setup: pg_.add_init_script(SKIP_SETUP)
+        return pg_
+    b.new_context, b.new_page = new_context, new_page
 
     # 1. core flow
     pg = b.new_page(viewport={"width": 390, "height": 844}); errs = []
@@ -56,7 +78,7 @@ with sync_playwright() as p:
     check("hold clears and awards stars", pg.inner_text("#wk2") == "2")
     pg.click("[data-del]"); pg.wait_for_timeout(300)
     check("Remove deletes task and its stars", pg.inner_text("#wk2") == "0" and pg.inner_text("#count").strip() == "0 of 0 blocks cleared")
-    pg.reload(); pg.wait_for_timeout(300)
+    reload(pg); pg.wait_for_timeout(300)
     check("state survives reload", pg.inner_text("#wk2") == "0")
     check("no page errors", not errs, errs)
     pg.close()
@@ -186,14 +208,14 @@ with sync_playwright() as p:
     check("star counter drops only by the stars spent", pg.inner_text("#wk2") == "2")
     pg.click("#backBtn"); pg.wait_for_timeout(200)
     check("spent tasks show Spent instead of Undo", pg.locator("[data-undo]").count() == 1 and pg.locator(".tag").count() == 2)
-    pg.reload(); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    reload(pg); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
     check("claims persist across reload", "Unlocked 1 time" in pg.inner_text(T) and pg.inner_text("#spend") == "2 stars to spend")
     reveal(pg, Z); pg.click(Z + " [data-pick]"); pg.click(Z + " [data-alloc='r2']"); pg.click("#backBtn"); pg.wait_for_timeout(200)
     pg.click("[data-undo]"); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
     reveal(pg, Z)
     check("Undo of an allocated task takes its stars off the reward", "0 / 500" in pg.inner_text(Z))
     pg.evaluate("localStorage.setItem('blocks:rewards:v1',JSON.stringify({alloc:{r1:'nope','<x>':'zoo'},spent:[1,'ok'],claims:[{r:'zoo',d:'bad',n:1}]}))")
-    pg.reload(); pg.wait_for_timeout(300); pg.click("#starBtn")
+    reload(pg); pg.wait_for_timeout(300); pg.click("#starBtn")
     reveal(pg, Z)
     check("bad rewards data is ignored on load", "0 / 500" in pg.inner_text(Z) and "Unlocked" not in pg.inner_text(Z))
     check("rewards: no page errors", not errs, errs)
@@ -211,7 +233,7 @@ with sync_playwright() as p:
     pg.click("#rAdd")
     check("custom reward needs a name", pg.inner_text("#rMsg") == "Give the reward a name.")
     tiers = [" ".join(x.inner_text().split()) for x in pg.query_selector_all("#rTiers button")]
-    check("tier buttons show each tier's median cost", tiers == ["Small ★ 8", "Medium ★ 45", "Big ★ 200", "Stretch ★ 575"], tiers)
+    check("tier buttons show each tier's median cost", tiers == ["Small ★ 8", "Medium ★ 38", "Big ★ 200", "Stretch ★ 625"], tiers)
     check("Small is the default tier", pg.get_attribute("[data-rtier='small']", "aria-pressed") == "true")
     pg.fill("#rName", "Movie <i>night</i>"); pg.fill("#rEmo", "🎬"); pg.press("#rName", "Enter"); pg.wait_for_timeout(100)
     check("adding confirms the tier and cost", pg.inner_text("#rMsg") == "Added Movie <i>night</i> to Small (★ 8).")
@@ -219,7 +241,7 @@ with sync_playwright() as p:
     check("custom reward added with emoji, escaped name and value", pg.locator(C).count() == 1 and pg.locator(C + " .sh i").count() == 0
           and "🎬 Movie <i>night</i>" in pg.inner_text(C) and "0 / 8" in pg.inner_text(C))
     pg.fill("#rName", "Plain"); pg.click("[data-rtier='medium']"); pg.click("#rAdd"); pg.wait_for_timeout(100)
-    check("custom reward costs its tier's median and sits in that tier", "0 / 45" in pg.inner_text(C + " >> nth=1")
+    check("custom reward costs its tier's median and sits in that tier", "0 / 38" in pg.inner_text(C + " >> nth=1")
           and pg.evaluate("document.querySelectorAll('[data-tier=medium] .rw[data-custom]').length") == 1)
     check("emoji defaults to a gift", "🎁 Plain" in pg.inner_text(C + " >> nth=1"))
     pg.click(C + " >> nth=0 >> [data-pick]"); pg.click("[data-alloc='q0']"); pg.click("[data-alloc='q1']")
@@ -255,7 +277,7 @@ with sync_playwright() as p:
     check("removing a reward asks for a second tap", pg.locator(C).count() == 2 and "Tap again" in pg.inner_text(C + " >> nth=0"))
     pg.click(C + " >> nth=0 >> [data-rmr]"); pg.wait_for_timeout(100)
     check("removed reward is gone but its vouchers stay", pg.locator(C).count() == 1 and pg.locator("#vList button").count() == 2)
-    pg.reload(); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    reload(pg); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
     check("custom rewards and vouchers persist", pg.locator(C).count() == 1 and pg.locator("#vList button").count() == 2)
     pg.click("#vList button:first-child"); pg.wait_for_timeout(200)
     check("claimed state persists across reload", not pg.is_visible("#vShare") and "Claimed" in pg.inner_text("#vDone"))
@@ -311,7 +333,7 @@ with sync_playwright() as p:
     pg.click(Z + " [data-pick]")
     pg.click("#vList button:first-child"); pg.wait_for_timeout(200)
     check("voucher lists star bank stars used", "Star bank" in pg.inner_text("#vTasks") and "Four" in pg.inner_text("#vTasks"))
-    pg.click("#vClose"); pg.reload(); pg.wait_for_timeout(300)
+    pg.click("#vClose"); reload(pg); pg.wait_for_timeout(300)
     check("star bank persists", pg.inner_text("#wk2") == "2")
     pg.click("#starBtn")
     check("weekly count still shows stars earned", pg.inner_text("#wk") == "10")
@@ -396,7 +418,7 @@ with sync_playwright() as p:
     check("tapping an open header collapses it", not pg.is_visible("[data-reward='treat']") and not opened()["small"])
     pg.click("[data-reward='zoo'] [data-pick]"); pg.click("[data-alloc='z1']"); pg.wait_for_timeout(50)
     check("tier header shows rewards in progress", "1 in progress" in hdr("stretch"))
-    pg.reload(); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    reload(pg); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
     check("tier with a reward in progress opens by itself", opened()["stretch"] and pg.is_visible("[data-reward='zoo']"))
     check("tier open state resets on reload", opened()["small"])
     pg.click("[data-reward='zoo'] [data-unalloc]"); pg.click("[data-reward='treat'] [data-pick]"); pg.click("[data-alloc='z1']"); pg.wait_for_timeout(50)
@@ -405,6 +427,90 @@ with sync_playwright() as p:
     pg.fill("#rName", "Mine"); pg.click("[data-rtier='big']"); pg.click("#rAdd"); pg.wait_for_timeout(50)
     check("custom reward opens its tier and counts in the header", opened()["big"] and "Big 8 rewards" in hdr("big") and pg.is_visible("[data-tier=big] .rw[data-custom]"), hdr("big"))
     check("tiers: no page errors", not errs, errs)
+    ctx.close()
+
+    # 16. built-in rewards can be removed and brought back
+    seed_t = [{"id": "h1", "title": "Job", "size": 2, "day": "2026-12-02", "done": True}]
+    ctx = b.new_context(timezone_id="UTC", viewport={"width": 400, "height": 900})
+    ctx.clock.install(time=dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc))
+    seed_storage(ctx, {"blocks:v2": json.dumps(seed_t), "blocks:stars:v1": json.dumps([{"id": "h1", "d": "2026-12-02", "n": 2}]),
+                       "blocks:rewards:v1": json.dumps({"bank": 3})})
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.goto(LOCKED); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    T = "[data-reward='treat']"
+    pg.click(T + " [data-pick]"); pg.click("[data-alloc='h1']"); pg.click(T + " [data-bank]"); pg.wait_for_timeout(50)
+    check("built-in rewards have a Remove link", pg.locator(T + " [data-rmr]").count() == 1 and pg.locator("[data-reward='coffee'] [data-rmr]").count() == 1)
+    pg.click(T + " [data-rmr]"); pg.wait_for_timeout(50)
+    check("removing a built-in asks for a second tap", "Tap again to remove Treat" in pg.inner_text(T))
+    pg.click(T + " [data-rmr]"); pg.wait_for_timeout(50)
+    hdr = " ".join(pg.inner_text("[data-tier-btn='small']").split())
+    check("removed built-in disappears and its tier shrinks", pg.locator(T).count() == 0 and "Small 7 rewards · ★ 5–12" in hdr, hdr)
+    check("stars on a removed reward are freed", pg.inner_text("#spend") == "5 stars to spend" and pg.inner_text("#wk2") == "5")
+    check("tier costs don't change when built-ins are removed", " ".join(pg.inner_text("[data-rtier='small']").split()) == "Small ★ 8")
+    check("a link offers to bring removed rewards back", pg.inner_text("[data-restore]") == "Show 38 hidden rewards")
+    reload(pg); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("removed built-ins stay removed after reload", pg.locator(T).count() == 0 and pg.locator("[data-restore]").count() == 1)
+    pg.click("[data-restore]"); pg.wait_for_timeout(50)
+    check("bring back restores removed rewards", pg.locator(T).count() == 1 and pg.locator("[data-restore]").count() == 0 and "0 / 4" in pg.inner_text(T))
+    check("removing rewards: no page errors", not errs, errs)
+    ctx.close()
+    ctx = b.new_context(viewport={"width": 400, "height": 900})
+    seed_storage(ctx, {"blocks:rewards:v1": json.dumps({"hidden": ["zoo", "nope", 5, "zoo", "<x>"], "alloc": {}, "bankAlloc": {"zoo": 2}, "bank": 2})})
+    pg = ctx.new_page(); pg.goto(LOCKED); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("bad hidden entries are ignored on load", pg.locator("[data-reward='zoo']").count() == 0 and pg.inner_text("[data-restore]") == "Show 38 hidden rewards"
+          and pg.inner_text("#spend") == "2 stars to spend")
+    ctx.close()
+
+    # 17. first-open questions tailor the rewards
+    ctx = b.new_context(setup=True, timezone_id="UTC", viewport={"width": 400, "height": 900})
+    ctx.clock.install(time=dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc))
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.goto(LOCKED); pg.wait_for_timeout(300)
+    pressed = lambda g: [x.get_attribute("data-opt") for x in pg.query_selector_all(f"#{g} [aria-pressed='true']")]
+    check("first open asks the setup questions", pg.is_visible("#setup") and pg.evaluate("document.activeElement.id") == "sTitle")
+    check("setup starts with no interests, Some spending and 6 to 10 blocks", pressed("sInt") == [] and pressed("sMoney") == ["some"] and pressed("sPace") == ["steady"])
+    pg.click("[data-opt='nature']"); pg.click("[data-opt='cosy']"); pg.click("[data-opt='free']"); pg.click("[data-opt='light']")
+    check("answers toggle on tap", pressed("sInt") == ["cosy", "nature"] and pressed("sMoney") == ["free"] and pressed("sPace") == ["light"])
+    pg.click("#sGo"); pg.wait_for_timeout(200)
+    check("tailoring closes the questions", not pg.is_visible("#setup"))
+    pg.click("#starBtn"); pg.wait_for_timeout(200)
+    shown = pg.evaluate("[...document.querySelectorAll('.rw[data-reward]')].map(e => e.dataset.reward)")
+    per_tier = pg.evaluate("[...document.querySelectorAll('.tier')].map(t => t.querySelectorAll('.rw[data-reward]').length)")
+    check("tailoring reports how many rewards were picked", pg.inner_text("#tailorMsg").startswith(f"Picked {len(shown)} rewards for you"), pg.inner_text("#tailorMsg"))
+    check("every tier keeps at least 3 rewards", len(per_tier) == 4 and min(per_tier) >= 3, per_tier)
+    check("picked rewards match the answers", "walk" in shown and "tea" in shown and "takeaway" not in shown and "spa" not in shown, shown)
+    tx = lambda rid: pg.evaluate(f"document.querySelector(\"[data-reward='{rid}']\").textContent")
+    check("a light day halves prices", "/ 5" in tx("bath") and "/ 4" in tx("walk"), [tx("bath"), tx("walk")])
+    check("custom reward tier costs follow the pace", " ".join(pg.inner_text("[data-rtier='small']").split()) == "Small ★ 4")
+    check("the rest can be shown again", pg.inner_text("[data-restore]") == f"Show {65 - len(shown)} hidden rewards")
+    reload(pg); pg.wait_for_timeout(300)
+    check("questions are asked only once", not pg.is_visible("#setup"))
+    pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("tailored list and prices persist", pg.evaluate("document.querySelectorAll('.rw[data-reward]').length") == len(shown) and "/ 5" in tx("bath"))
+    pg.click("#tailorBtn"); pg.wait_for_timeout(100)
+    check("Tailor my rewards reopens the questions with previous answers", pg.is_visible("#setup") and pressed("sInt") == ["cosy", "nature"] and pressed("sPace") == ["light"])
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
+    check("Escape closes the questions without changes", not pg.is_visible("#setup") and pg.evaluate("document.querySelectorAll('.rw[data-reward]').length") == len(shown))
+    pg.click("[data-reward='bath'] [data-rmr]")  # arm only; then allocate to a reward the next answers won't pick
+    pg.click("[data-reward='walk'] [data-pick]"); pg.wait_for_timeout(50)
+    check("setup: no page errors", not errs, errs)
+    ctx.close()
+
+    # 18. existing users see the questions once; Skip keeps everything; in-use rewards are never hidden
+    seed_t = [{"id": "e1", "title": "Old job", "size": 3, "day": "2026-12-02", "done": True}]
+    ctx = b.new_context(setup=True, timezone_id="UTC", viewport={"width": 400, "height": 900})
+    ctx.clock.install(time=dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc))
+    seed_storage(ctx, {"blocks:v2": json.dumps(seed_t), "blocks:stars:v1": json.dumps([{"id": "e1", "d": "2026-12-02", "n": 3}]),
+                       "blocks:rewards:v1": json.dumps({"alloc": {"e1": "zoo"}})})
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.goto(LOCKED); pg.wait_for_timeout(300)
+    check("existing users see the questions once after updating", pg.is_visible("#setup"))
+    pg.click("#sSkip"); reload(pg); pg.wait_for_timeout(300)
+    check("after Skip the questions don't come back", not pg.is_visible("#setup"))
+    pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("Skip keeps the usual rewards and prices", pg.evaluate("document.querySelectorAll('.rw[data-reward]').length") == 28 and "0 / 4" in pg.inner_text("[data-reward='treat']"))
+    pg.click("#tailorBtn"); pg.click("[data-opt='screens']"); pg.click("[data-opt='full']"); pg.click("#sGo"); pg.wait_for_timeout(200)
+    check("a reward with stars on it is never hidden", pg.locator("[data-reward='zoo']").count() == 1 and "3 / 750" in pg.inner_text("[data-reward='zoo']"),
+          pg.inner_text("[data-reward='zoo']") if pg.locator("[data-reward='zoo']").count() else "missing")
+    check("a busy day raises prices", "/ 18" in pg.evaluate("document.querySelector(\"[data-reward='games']\").textContent"))
+    check("existing users: no page errors", not errs, errs)
     ctx.close()
     b.close()
 
