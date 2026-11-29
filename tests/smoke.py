@@ -33,10 +33,20 @@ def reveal(pg, sel):
     if pg.locator(sel).count() and not pg.is_visible(sel):
         tid = pg.evaluate("s => document.querySelector(s).closest('.tier').dataset.tier", sel)
         pg.click(f"[data-tier-btn='{tid}']"); pg.wait_for_timeout(50)
+STORAGE_JS = "JSON.stringify(Object.assign({},localStorage))"
+# Read-only start-up script: records the storage each load starts with, so reload() can
+# tell when the test browser handed the page out-of-date storage.
+BOOT = "window.__boot=(function(){try{return %s}catch(e){return null}})()" % STORAGE_JS
 def reload(pg):
-    # Give the browser a moment to finish saving before reloading. Straight after a save,
-    # the test browser can hand the reloaded page the old storage.
-    pg.wait_for_timeout(1000); pg.reload()
+    # Straight after a save, the test browser can hand the reloaded page the old storage.
+    # If that happens, put the expected storage back from this page and reload again.
+    want = json.loads(pg.evaluate(STORAGE_JS))
+    for _ in range(5):
+        pg.wait_for_timeout(1000); pg.reload()
+        got = pg.evaluate("window.__boot")
+        if got is None or json.loads(got) == want: return
+        pg.evaluate("d=>{localStorage.clear();for(var k in d)localStorage.setItem(k,d[k])}", want)
+    raise RuntimeError("reload kept getting out-of-date storage")
 def seed_storage(ctx, items):
     # Seed from a start-up script in the test's own page, once per tab (see SKIP_SETUP).
     # (Writing from a separate page was unreliable: storage writes reach other pages
@@ -59,10 +69,12 @@ with sync_playwright() as p:
     def new_context(*a, setup=False, **k):
         c = _new_context(*a, **k)
         if not setup: c.add_init_script(SKIP_SETUP)
+        c.add_init_script(BOOT)
         return c
     def new_page(*a, setup=False, **k):
         pg_ = _new_page(*a, **k)
         if not setup: pg_.add_init_script(SKIP_SETUP)
+        pg_.add_init_script(BOOT)
         return pg_
     b.new_context, b.new_page = new_context, new_page
 
@@ -489,8 +501,12 @@ with sync_playwright() as p:
     check("Tailor my rewards reopens the questions with previous answers", pg.is_visible("#setup") and pressed("sInt") == ["cosy", "nature"] and pressed("sPace") == ["light"])
     pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
     check("Escape closes the questions without changes", not pg.is_visible("#setup") and pg.evaluate("document.querySelectorAll('.rw[data-reward]').length") == len(shown))
-    pg.click("[data-reward='bath'] [data-rmr]")  # arm only; then allocate to a reward the next answers won't pick
+    pg.click("[data-reward='bath'] [data-rmr]")  # arm only; then open a picker on a reward the next answers won't pick
     pg.click("[data-reward='walk'] [data-pick]"); pg.wait_for_timeout(50)
+    pg.click("#tailorBtn"); pg.click("[data-opt='nature']"); pg.click("[data-opt='cosy']"); pg.click("[data-opt='screens']"); pg.click("#sGo"); pg.wait_for_timeout(200)
+    check("tailoring away a reward drops its open picker", pg.locator("[data-reward='walk']").count() == 0 and pg.locator("#rewards .pick").count() == 0)
+    pg.click("[data-restore]"); pg.wait_for_timeout(50); reveal(pg, "[data-reward='walk']")
+    check("a reward brought back doesn't reopen its old picker", pg.locator("[data-reward='walk'] .pick").count() == 0)
     check("setup: no page errors", not errs, errs)
     ctx.close()
 
@@ -512,6 +528,129 @@ with sync_playwright() as p:
     check("a busy day raises prices", "/ 18" in pg.evaluate("document.querySelector(\"[data-reward='games']\").textContent"))
     check("existing users: no page errors", not errs, errs)
     ctx.close()
+
+    # 19. review fixes
+    def seeded(store, setup=False, **kw):
+        c = b.new_context(setup=setup, timezone_id="UTC", viewport={"width": 400, "height": 900}, **kw)
+        c.clock.install(time=dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc))
+        if store: seed_storage(c, {k: json.dumps(v) for k, v in store.items()})
+        pg_ = c.new_page(); e_ = []; pg_.on("pageerror", lambda e: e_.append(str(e))); pg_.goto(LOCKED); pg_.wait_for_timeout(300)
+        return c, pg_, e_
+    def tailor_with(pg, *opts):
+        pg.click("#tailorBtn"); pg.wait_for_timeout(50)
+        for o in opts: pg.click(f"[data-opt='{o}']")
+        pg.click("#sGo"); pg.wait_for_timeout(200)
+    job = lambda i, n=2, done=True: {"id": i, "title": "Job " + i, "size": n, "day": "2026-12-02", "done": done}
+
+    # 1. re-tailoring keeps rewards removed by hand hidden
+    ctx, pg, errs = seeded({}); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    reveal(pg, "[data-reward='lego']"); pg.click("[data-reward='lego'] [data-rmr]"); pg.click("[data-reward='lego'] [data-rmr]"); pg.wait_for_timeout(50)
+    tailor_with(pg, "making", "big")
+    check("re-tailoring keeps a hand-removed reward hidden", pg.locator("[data-reward='lego']").count() == 0)
+    reload(pg); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("hand-removed rewards stay hidden after reload", pg.locator("[data-reward='lego']").count() == 0)
+    # 8. the message names the real link, and goes once the link is used
+    tailor_with(pg, "making")
+    msg, link = pg.inner_text("#tailorMsg"), pg.inner_text("[data-restore]")
+    check("tailoring message quotes the hidden-rewards link", f"“{link}”" in msg, [msg, link])
+    pg.click("[data-restore]"); pg.wait_for_timeout(50)
+    check("showing hidden rewards clears the tailoring message", pg.inner_text("#tailorMsg") == "" and pg.locator("[data-reward='lego']").count() == 1)
+    # 9. tier open/closed choices survive tailoring
+    pg.click("[data-tier-btn='small']"); pg.click("[data-tier-btn='stretch']"); pg.wait_for_timeout(50)
+    tailor_with(pg)
+    check("tailoring keeps the tiers you opened and closed",
+          pg.get_attribute("[data-tier-btn='small']", "aria-expanded") == "false" and pg.get_attribute("[data-tier-btn='stretch']", "aria-expanded") == "true")
+    check("fixes (tailoring): no page errors", not errs, errs)
+    ctx.close()
+
+    # 2 and 20. a lower pace never leaves bank stars stuck past a reward's cost, and says what changed
+    ctx, pg, errs = seeded({"blocks:rewards:v1": {"lib": 2, "bank": 500, "bankAlloc": {"spa": 500}}})
+    pg.click("#starBtn"); pg.wait_for_timeout(200); reveal(pg, "[data-reward='spa']")
+    check("bank stars fill a reward up to its cost", "500 / 800" in pg.inner_text("[data-reward='spa']"))
+    tailor_with(pg, "light"); reveal(pg, "[data-reward='spa']")
+    spa = pg.inner_text("[data-reward='spa']")
+    check("after a lower pace the bank tops a reward up only to its new cost", "400 / 400" in spa and "over" not in spa and "★ 400" in spa, spa)
+    check("the stars it no longer needs are free again", pg.inner_text("#spend") == "100 stars to spend", pg.inner_text("#spend"))
+    check("tailoring says when a reward you've started changes price", "1 reward you’ve started has a new price." in pg.inner_text("#tailorMsg"), pg.inner_text("#tailorMsg"))
+    ctx.close()
+
+    # 3 and 7. dialogs hold keyboard focus; focus lands somewhere sensible afterwards
+    ctx, pg, errs = seeded({"blocks:v2": [job("k1", 1, False)]}, setup=True)
+    check("the page behind an open dialog is inert", pg.evaluate("document.querySelector('main').inert") is True)
+    inside = []
+    for _ in range(25):
+        pg.keyboard.press("Tab"); inside.append(pg.evaluate("!document.activeElement.closest('main')"))
+    check("Tab never reaches the page behind the dialog", all(inside))
+    pg.keyboard.down("Enter"); pg.wait_for_timeout(800); pg.keyboard.up("Enter"); pg.wait_for_timeout(300)
+    check("holding Enter in the dialog never clears a task behind it", pg.locator(".blk").count() == 1)
+    pg.click("#sSkip"); pg.wait_for_timeout(100)
+    check("closing the first-open dialog moves focus to the star counter", pg.evaluate("document.activeElement.id") == "starBtn")
+    check("the page is usable again after the dialog closes", pg.evaluate("document.querySelector('main').inert") is False)
+    check("fixes (dialogs): no page errors", not errs, errs)
+    ctx.close()
+
+    # 4, 5, 6. screen-reader names and announcements
+    ctx, pg, errs = seeded({"blocks:v2": [job("n1"), job("n2", 1, False)], "blocks:stars:v1": [{"id": "n1", "d": "2026-12-02", "n": 2}]})
+    check("the star counter's name includes the count", pg.get_attribute("#starBtn", "aria-label") == "2 gold stars saved. Open star tracker", pg.get_attribute("#starBtn", "aria-label"))
+    check("Undo and Remove name their task", pg.get_attribute("[data-undo]", "aria-label") == "Undo Job n1" and pg.get_attribute("[data-del]", "aria-label") == "Remove Job n1")
+    hold_clear(pg)
+    check("clearing a task is announced", pg.inner_text("#say") == "Cleared Job n2. 1 gold star earned.", pg.inner_text("#say"))
+    check("the star counter's name follows the balance", pg.get_attribute("#starBtn", "aria-label").startswith("3 gold stars saved"))
+    pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("reward links name their reward", pg.get_attribute("[data-reward='treat'] [data-pick]", "aria-label") == "Add stars from cleared tasks to Treat"
+          and pg.get_attribute("[data-reward='treat'] [data-rmr]", "aria-label") == "Remove reward Treat")
+    check("week view stars are decorative", pg.evaluate("[...document.querySelectorAll('#days i')].every(i => i.getAttribute('aria-hidden') === 'true')"))
+    # 19. links and the star button have 44px tap areas without moving anything
+    hit = """sel => [...document.querySelectorAll(sel)].filter(e => e.offsetParent).every(e => { e.scrollIntoView({block: "center"});
+      const r = e.getBoundingClientRect(), cx = r.left + Math.min(r.width / 2, 20), pad = Math.max(0, (44 - r.height) / 2) - 1;
+      return [r.top - pad, r.bottom + pad].every(y => { const h = document.elementFromPoint(cx, y); return h && h.closest(sel) === e }) })"""
+    check("text links have a 44px tall tap area", pg.evaluate(hit, ".lnk"))
+    pg.click("#backBtn"); pg.wait_for_timeout(200)
+    check("the star button has a 44px tall tap area", pg.evaluate(hit, "#starBtn") and pg.evaluate(hit, "#f .lnk, .done .lnk"))
+    check("fixes (names): no page errors", not errs, errs)
+    ctx.close()
+
+    # 15-18. contrast in the light theme, and control borders in both
+    def full(h):
+        h = h.strip(); return "#" + "".join(c * 2 for c in h[1:]) if len(h) == 4 else h
+    def lum(h):
+        v = [int(full(h)[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        v = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in v]
+        return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
+    def contrast(x, y):
+        a, c = sorted([lum(x), lum(y)], reverse=True); return (a + .05) / (c + .05)
+    for scheme in ("light", "dark"):
+        ctx, pg, errs = seeded({}, color_scheme=scheme)
+        tok = lambda n: pg.evaluate("n => getComputedStyle(document.documentElement).getPropertyValue(n).trim()", n)
+        worst = lambda fg: round(min(contrast(tok(fg), tok("--surf")), contrast(tok(fg), tok("--bg"))), 2)
+        for name, t in {"star text": "--goldt", "Claimed text": "--okt", "grey text": "--mute"}.items():
+            check(f"{scheme}: {name} meets 4.5:1", worst(t) >= 4.5, worst(t))
+        check(f"{scheme}: control borders meet 3:1", worst("--edge") >= 3, worst("--edge"))
+        e = full(tok("--edge")); rgb = "rgb(%d, %d, %d)" % tuple(int(e[i:i + 2], 16) for i in (1, 3, 5))
+        check(f"{scheme}: inputs and tabs use the control border", pg.evaluate("getComputedStyle(document.getElementById('name')).borderTopColor") == rgb
+              and pg.evaluate("getComputedStyle(document.getElementById('tTom')).borderTopColor") == rgb)
+        ctx.close()
+
+    # 11. a voucher saved without its name still shows when its reward is hidden
+    ctx, pg, errs = seeded({"blocks:rewards:v1": {"lib": 2, "hidden": ["zoo"], "claims": [{"r": "zoo", "d": "2026-12-01", "n": 500}]}})
+    pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("vouchers for hidden rewards keep their name and emoji", pg.locator("#vList button").count() == 1 and "🦁 Zoo visit" in pg.inner_text("#vList"), pg.inner_text("#vList"))
+    ctx.close()
+
+    # 12. stored tasks are de-duplicated and blank titles dropped
+    ctx, pg, errs = seeded({"blocks:v2": [job("d1", 1, False), dict(job("d1", 2, False), title="Second"), dict(job("d2", 1, False), title="   ")],
+                            "blocks:stars:v1": [{"id": "x1", "d": "2026-12-02", "n": 1}, {"id": "x1", "d": "2026-12-02", "n": 1}],
+                            "blocks:rewards:v1": {"lib": "junk"}})
+    check("duplicate task ids and blank titles are dropped on load", [x.inner_text() for x in pg.query_selector_all(".blk")] == ["Job d1"])
+    check("duplicate star entries count once", pg.inner_text("#wk2") == "1")
+    check("an invalid library marker is not saved back", "junk" not in pg.evaluate("localStorage.getItem('blocks:rewards:v1')"))
+    check("fixes (storage): no page errors", not errs, errs)
+    ctx.close()
+
+    # 13. the build refuses network references the old check missed
+    sys.path.insert(0, str(ROOT)); import build
+    check("build check catches resource loads", all(build.external_refs(x) for x in ['<img src="a.png">', "background:url(a.png)", "@import 'x'", "//cdn.example.com/x.js'", "new EventSource(u)", 'import("m")', "new Image()"]))
+    check("build check allows the app's own data: uses", not any(build.external_refs(x) for x in ["cv.toDataURL('image/jpeg')", '<link rel="icon" href="data:,">', "url(data:,x)", "// a comment"]))
     b.close()
 
 print("\nALL PASSED" if not failures else f"\n{len(failures)} FAILED: {failures}")
