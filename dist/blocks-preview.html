@@ -98,6 +98,9 @@ h2{font:600 0.9375rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;col
 .vt{list-style:none;margin:0;padding:0;text-align:left;display:grid;gap:0.25rem}
 .vt li{display:flex;justify-content:space-between;gap:0.5rem;padding:0.375rem 0.625rem;background:var(--bg);border-radius:0.5rem;font-size:0.875rem;overflow-wrap:anywhere}
 .vt li b{flex:none;color:var(--gold)}
+.dup{font-size:0.875rem}.dup .lnk{padding:0.25rem 0;margin-left:0.25rem}
+.vpic{margin:0}.vpic img{display:block;width:100%;height:auto;border-radius:0.75rem;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+.vpic figcaption{margin-top:0.5rem;font-weight:600}
 .vc{color:var(--s2);font-weight:800;font-size:1.125rem;margin:1rem 0 0}
 .vb{display:flex;gap:0.5rem;margin-top:1rem}.vb .add{flex:1}
 .emo{font-size:1.25rem;line-height:1;vertical-align:-0.125rem}
@@ -135,6 +138,7 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
   <div id="f" role="group" aria-label="Add a task">
     <label for="name">Add a task</label>
     <input type="text" id="name" autocomplete="off" placeholder="Email the landlord" maxlength="80">
+    <p class="note dup" id="dup" role="status" hidden></p>
     <div class="sizes" role="group" aria-label="How big is it?" id="sizes"></div>
     <button class="add" type="button" id="addBtn">Add block</button>
   </div>
@@ -166,6 +170,7 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
 </main>
 <div class="vwrap" id="voucher" hidden role="dialog" aria-modal="true" aria-labelledby="vTitle">
   <div class="voucher">
+    <div id="vBody">
     <div class="vk">Reward voucher</div>
     <div class="ve" id="vEmo" aria-hidden="true"></div>
     <h2 id="vTitle"></h2>
@@ -173,6 +178,8 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
     <p class="mute vd" id="vDate"></p>
     <div class="vh">Earned by</div>
     <ul class="vt" id="vTasks"></ul>
+    </div>
+    <figure class="vpic" id="vPic" hidden><img id="vImg" alt="Voucher picture"><figcaption>Press and hold the picture to save it.</figcaption></figure>
     <p class="vc" id="vDone" hidden></p>
     <div class="vb"><button class="add" type="button" id="vShare">Share</button><button class="starbtn" type="button" id="vClose">Close</button></div>
     <p class="mute note" id="vMsg" role="status"></p>
@@ -205,9 +212,10 @@ var rw=(function(){var v=null;try{v=JSON.parse(localStorage.getItem(RK)||"null")
     if(!c||typeof c!=="object"||!IDRE.test(String(c.r))||!DRE.test(String(c.d))||!Number.isInteger(c.n)||c.n<1||c.n>=1e7)return;
     var R=rew(c.r),l=str(c.l,40)||(R?R.l:"");if(!l)return;
     var id=IDRE.test(String(c.id))&&!cids[c.id]?String(c.id):"k"+i+"x"+cl.length;cids[id]=1;
-    var ts=Array.isArray(c.tasks)?c.tasks.filter(function(t){return t&&typeof t==="object"&&str(t.t,80)&&Number.isInteger(t.n)&&t.n>=1&&t.n<=4}).slice(0,5000).map(function(t){return{t:str(t.t,80),n:t.n}}):[];
+    var ts=Array.isArray(c.tasks)?c.tasks.filter(function(t){return t&&typeof t==="object"&&str(t.t,80)&&Number.isInteger(t.n)&&t.n>=1&&t.n<=99999}).slice(0,5000).map(function(t){return{t:str(t.t,80),n:t.n}}):[];
     cl.push({id:id,r:String(c.r),l:l,e:str(c.e,16)||(R?R.e:"🎁"),c:okCost(c.c)?c.c:(R?R.c:c.n),d:c.d,n:c.n,tasks:ts,shared:c.shared===true,sd:DRE.test(String(c.sd))?c.sd:c.d})});
-  return{alloc:al,spent:sp,claims:cl,custom:CUSTOM}})();
+  var cr=[],crs=Object.create(null);(Array.isArray(v.credit)?v.credit:[]).forEach(function(c){if(c&&typeof c==="object"&&IDRE.test(String(c.id))&&!crs[c.id]&&Number.isInteger(c.n)&&c.n>=1&&c.n<=99999&&DRE.test(String(c.d))){crs[c.id]=1;cr.push({id:String(c.id),n:c.n,d:c.d,l:str(c.l,40)||"a reward"})}});
+  return{alloc:al,spent:sp,claims:cl,custom:CUSTOM,credit:cr}})();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(SK,JSON.stringify(stars));localStorage.setItem(RK,JSON.stringify(rw))}catch(e){}}
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -231,7 +239,7 @@ function renderStars(){
     var n=stars.reduce(function(s,x){return x.d===k?s+x.n:s},0);tot+=n;
     h+="<div class='dy"+(k===today?" now":"")+(n?" has":"")+"'><span>"+L[i]+"</span><i>★</i><b>"+n+"</b></div>"}
   $("days").innerHTML=h;$("wk").textContent=tot;
-  var bal=stars.reduce(function(s,x){return spent(x.id)?s:s+x.n},0);$("wk2").textContent=bal;
+  var bal=stars.reduce(function(s,x){return spent(x.id)?s:s+x.n},0)+rw.credit.reduce(function(s,x){return s+x.n},0);$("wk2").textContent=bal;
   var sb=$("starBtn");if(lastTot!==null&&bal>lastTot&&sb.animate&&!calm)sb.animate([{transform:"scale(1)"},{transform:"scale(1.3)"},{transform:"scale(1)"}],{duration:500,delay:450});
   lastTot=bal;
   var ch="";for(var j=1;j<=4;j++){var w=mon(-j);ch+="<span class='chip'>"+w.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" <b>★ "+weekTotal(-j)+"</b></span>"}
@@ -240,9 +248,11 @@ function renderStars(){
 }
 function starOf(id){return stars.filter(function(s){return s.id===id})[0]}
 function spent(id){return rw.spent.indexOf(id)>-1}
-function prune(){Object.keys(rw.alloc).forEach(function(k){if(!starOf(k)||spent(k))delete rw.alloc[k]})}
-function allocTo(r){var n=0,ids=[];Object.keys(rw.alloc).forEach(function(k){if(rw.alloc[k]===r){n+=starOf(k).n;ids.push(k)}});return{n:n,ids:ids}}
-function free(){return stars.filter(function(s){return!rw.alloc[s.id]&&!spent(s.id)&&find(s.id)}).sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0})}
+function creditOf(id){return rw.credit.filter(function(c){return c.id===id})[0]}
+function unit(id){var s=starOf(id),t=s&&find(id);if(t)return{id:id,n:s.n,d:s.d,t:t.title};var c=creditOf(id);return c?{id:id,n:c.n,d:c.d,t:"Spare stars from "+c.l,spare:true}:null}
+function prune(){Object.keys(rw.alloc).forEach(function(k){if(!unit(k)||spent(k))delete rw.alloc[k]})}
+function allocTo(r){var n=0,ids=[];Object.keys(rw.alloc).forEach(function(k){if(rw.alloc[k]===r){n+=unit(k).n;ids.push(k)}});return{n:n,ids:ids}}
+function free(){return stars.concat(rw.credit).map(function(s){return unit(s.id)}).filter(function(u){return u&&!rw.alloc[u.id]&&!spent(u.id)}).sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0})}
 function pl(n){return n+(n===1?" star":" stars")}
 function fd(k,o){var p=k.split("-");return new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString(undefined,o)}
 function renderRewards(){
@@ -252,13 +262,13 @@ function renderRewards(){
     var a=allocTo(r.id),full=a.n>=r.c,cl=rw.claims.filter(function(c){return c.r===r.id});
     h+="<div class='rw' data-reward='"+esc(r.id)+"'><div class='sh'><div><span class='emo' aria-hidden='true'>"+esc(r.e)+"</span> "+esc(r.l)+" <span class='mute'>★ "+r.c+"</span></div><span class='mute'>"+Math.min(a.n,r.c)+" / "+r.c+"</span></div>";
     h+="<div class='bar'><i style='width:"+Math.min(100,a.n/r.c*100)+"%'></i></div>";
-    if(a.ids.length){h+="<div class='chips'>";a.ids.forEach(function(id){var t=find(id);h+="<button class='chip' data-unalloc='"+esc(id)+"' aria-label='Take "+esc(t.title)+" off "+esc(r.l)+"'>"+esc(t.title)+" <b>★ "+starOf(id).n+"</b> ✕</button>"});h+="</div>"}
+    if(a.ids.length){h+="<div class='chips'>";a.ids.forEach(function(id){var t=unit(id);h+="<button class='chip' data-unalloc='"+esc(id)+"' aria-label='Take "+esc(t.t)+" off "+esc(r.l)+"'>"+esc(t.t)+" <b>★ "+t.n+"</b> ✕</button>"});h+="</div>"}
     if(full){h+="<button class='add' type='button' data-claim='"+esc(r.id)+"'>Unlock "+esc(r.l)+"</button>";
-      if(a.n>r.c)h+="<p class='mute note'>"+pl(a.n-r.c)+" over. They will be spent too.</p>"}
+      if(a.n>r.c)h+="<p class='mute note'>"+pl(a.n-r.c)+" over. They’ll go back into your balance.</p>"}
     else{h+="<button class='lnk' type='button' data-pick='"+esc(r.id)+"' aria-expanded='"+(pick===r.id)+"'>"+(pick===r.id?"Done":"Add stars from cleared tasks")+"</button>";
       if(pick===r.id){h+="<div class='pick'>";
-        fr.forEach(function(x){h+="<button type='button' data-alloc='"+esc(x.id)+"' data-r='"+esc(r.id)+"'><span>"+esc(find(x.id).title)+" <span class='mute'>"+esc(fd(x.d,{weekday:"short",day:"numeric",month:"short"}))+"</span></span><b>★ "+x.n+"</b></button>"});
-        if(!fr.length)h+="<p class='mute note'>No cleared tasks with stars to spend yet.</p>";h+="</div>"}}
+        fr.forEach(function(x){h+="<button type='button' data-alloc='"+esc(x.id)+"' data-r='"+esc(r.id)+"'><span>"+esc(x.t)+" <span class='mute'>"+esc(fd(x.d,{weekday:"short",day:"numeric",month:"short"}))+"</span></span><b>★ "+x.n+"</b></button>"});
+        if(!fr.length)h+="<p class='mute note'>No cleared tasks or spare stars to spend yet.</p>";h+="</div>"}}
     if(r.custom)h+="<button class='lnk' type='button' data-rmr='"+esc(r.id)+"'>"+(rmArm===r.id?"Tap again to remove "+esc(r.l):"Remove reward")+"</button>";
     if(justClaimed===r.id)h+="<p class='note'>Unlocked. Enjoy your "+esc(r.l.toLowerCase())+"! "+esc(r.e)+" <button class='lnk' type='button' data-voucher='"+esc(lastClaim)+"'>Open voucher</button></p>";
     else if(cl.length)h+="<p class='mute note'>Unlocked "+cl.length+(cl.length===1?" time":" times")+", last on "+esc(fd(cl[cl.length-1].d,{day:"numeric",month:"short"}))+"</p>";
@@ -292,6 +302,7 @@ function openV(id,from){var c=rw.claims.filter(function(k){return k.id===id})[0]
   $("vDate").textContent="Unlocked "+fd(c.d,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   var h="";c.tasks.forEach(function(t){h+="<li><span>"+esc(t.t)+"</span><b>★ "+t.n+"</b></li>"});
   $("vTasks").innerHTML=h||"<li><span class='mute'>Task list not recorded</span></li>";vMsg("");
+  $("vBody").hidden=false;$("vPic").hidden=true;$("vImg").removeAttribute("src");
   $("voucher").hidden=false;paintV();(c.shared?$("vClose"):$("vShare")).focus()}
 function paintV(){var c=vCur;if(!c)return;$("vShare").hidden=c.shared;$("vDone").hidden=!c.shared;
   $("vDone").textContent=c.shared?"✓ Claimed "+fd(c.sd,{day:"numeric",month:"long",year:"numeric"}):""}
@@ -302,7 +313,8 @@ $("vShare").onclick=function(){var c=vCur;if(!c||c.shared)return;var cv=vImage(c
   if(!url||url.indexOf("data:image/jpeg")!==0){vMsg("Couldn’t make the image here. Take a screenshot of the voucher instead.");return}
   var a=document.createElement("a"),n=vName(c);a.href=url;a.download=n;a.hidden=true;document.body.appendChild(a);a.click();a.remove();
   c.shared=true;c.sd=key(0);save();renderRewards();paintV();$("vClose").focus();
-  vMsg("Saved "+n+". Find it in your downloads to share it. This voucher is now claimed.")};
+  $("vImg").src=url;$("vBody").hidden=true;$("vPic").hidden=false;
+  vMsg("Saved "+n+" to your downloads. If nothing downloaded, press and hold the picture to save it. This voucher is now claimed.")};
 $("vClose").onclick=closeV;
 $("voucher").addEventListener("click",function(e){if(e.target===$("voucher"))closeV()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeV()});
@@ -373,10 +385,19 @@ function clearTask(b){
   a.onfinish=finish;setTimeout(finish,900);
 }
 
-function addTask(){var v=$("name").value.trim();if(!v)return;
+function norm(x){return x.trim().replace(/\s+/g," ").toLowerCase()}
+function addTask(force){var v=$("name").value.trim();if(!v)return;
+  if(force!==true){var d=tasks.filter(function(t){return!t.done&&norm(t.title)===norm(v)})[0];
+    if(d){var on=d.day===key(0)?"Today":d.day===key(1)?"Tomorrow":fd(d.day,{weekday:"long",day:"numeric",month:"short"});
+      $("dup").innerHTML="“"+esc(d.title)+"” is already on "+esc(on)+"’s list.<button class='lnk' type='button' id='dupAdd'>Add anyway</button>";$("dup").hidden=false;
+      var be=document.querySelector(".blk[data-id='"+d.id+"']");if(be&&be.animate&&!calm)be.animate([{transform:"scale(1)"},{transform:"scale(1.08)"},{transform:"scale(1)"}],{duration:400});
+      return}}
+  $("dup").hidden=true;
   var t={id:uid(),title:v,size:size,day:key(view),done:false};
   tasks.push(t);fresh=t.id;$("name").value="";render(rects());showAff();$("name").focus()}
-$("addBtn").onclick=addTask;
+$("addBtn").onclick=function(){addTask()};
+$("name").addEventListener("input",function(){$("dup").hidden=true});
+$("dup").addEventListener("click",function(e){if(e.target.closest("#dupAdd"))addTask(true)});
 $("name").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();addTask()}});
 $("tTom").onclick=function(){view=1;render()};
 $("tToday").onclick=function(){view=0;render()};
@@ -390,12 +411,13 @@ document.addEventListener("click",function(e){
   var u=e.target.closest("[data-undo]");if(u){var t=find(u.dataset.undo);if(!t||spent(t.id))return;t.done=false;stars=stars.filter(function(s){return s.id!==t.id});fresh=t.id;render(rects());return}
   var x=e.target.closest("[data-del]");if(x){var q=find(x.dataset.del);if(q){tasks=tasks.filter(function(t){return t.id!==q.id});stars=stars.filter(function(s){return s.id!==q.id});rw.spent=rw.spent.filter(function(i){return i!==q.id});render()}return}
   var pk=e.target.closest("[data-pick]");if(pk){pick=pick===pk.dataset.pick?null:pk.dataset.pick;justClaimed=null;render();return}
-  var al=e.target.closest("[data-alloc]");if(al){var s=starOf(al.dataset.alloc),rr=rew(al.dataset.r);if(s&&rr&&!rw.alloc[s.id]&&!spent(s.id)){rw.alloc[s.id]=rr.id;if(allocTo(rr.id).n>=rr.c)pick=null}justClaimed=null;render();return}
+  var al=e.target.closest("[data-alloc]");if(al){var s=unit(al.dataset.alloc),rr=rew(al.dataset.r);if(s&&rr&&!rw.alloc[s.id]&&!spent(s.id)){rw.alloc[s.id]=rr.id;if(allocTo(rr.id).n>=rr.c)pick=null}justClaimed=null;render();return}
   var ua=e.target.closest("[data-unalloc]");if(ua){delete rw.alloc[ua.dataset.unalloc];justClaimed=null;render();return}
   var c=e.target.closest("[data-claim]");if(c){var R=rew(c.dataset.claim);if(!R)return;var A=allocTo(R.id);if(A.n<R.c)return;
     lastClaim=uid();while(rw.claims.some(function(k){return k.id===lastClaim}))lastClaim=uid();
-    rw.claims.push({id:lastClaim,r:R.id,l:R.l,e:R.e,c:R.c,d:key(0),n:A.n,tasks:A.ids.map(function(id){return{t:find(id).title,n:starOf(id).n}})});
-    A.ids.forEach(function(id){delete rw.alloc[id];rw.spent.push(id)});justClaimed=R.id;pick=null;audio();ding();render();
+    rw.claims.push({id:lastClaim,r:R.id,l:R.l,e:R.e,c:R.c,d:key(0),n:A.n,tasks:A.ids.map(function(id){var u=unit(id);return{t:u.t,n:u.n}})});
+    A.ids.forEach(function(id){delete rw.alloc[id];if(creditOf(id))rw.credit=rw.credit.filter(function(c){return c.id!==id});else rw.spent.push(id)});
+    if(A.n>R.c){var xid;do{xid="x"+uid()}while(creditOf(xid));rw.credit.push({id:xid,n:A.n-R.c,d:key(0),l:R.l})}justClaimed=R.id;pick=null;audio();ding();render();
     var nb=document.querySelector("[data-reward='"+R.id+"']");if(nb)nb.scrollIntoView({block:"nearest"})}
 });
 var AC=null;

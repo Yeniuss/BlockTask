@@ -209,10 +209,13 @@ with sync_playwright() as p:
     d = dl.value; data = pathlib.Path(d.path()).read_bytes()
     check("Share saves the voucher as a JPG", d.suggested_filename == "voucher-movie-i-night-i-2026-12-02.jpg" and data[:3] == b"\xff\xd8\xff" and len(data) > 20000,
           f"{d.suggested_filename} {len(data)} bytes")
+    check("after saving, the voucher picture is shown for press-and-hold saving", pg.is_visible("#vImg") and not pg.is_visible("#vBody")
+          and pg.get_attribute("#vImg", "src").startswith("data:image/jpeg") and "press and hold" in pg.inner_text("#vPic").lower())
     check("save is confirmed on screen", "Saved voucher-movie-i-night-i-2026-12-02.jpg" in pg.inner_text("#vMsg"))
     check("shared voucher becomes Claimed and can't be shared again", not pg.is_visible("#vShare") and pg.is_visible("#vDone")
           and "Claimed" in pg.inner_text("#vDone") and "Claimed" in pg.inner_text("#vList button:first-child") and "Claimed" not in pg.inner_text("#vList button:last-child"))
     pg.click("#vClose"); pg.click("#vList button:first-child"); pg.wait_for_timeout(200)
+    check("reopened voucher shows the card again, not the picture", pg.is_visible("#vBody") and not pg.is_visible("#vPic"))
     check("reopened claimed voucher still has no Share", pg.is_visible("#voucher") and not pg.is_visible("#vShare") and pg.is_visible("#vDone"))
     pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
     check("Escape closes the voucher", not pg.is_visible("#voucher"))
@@ -231,7 +234,7 @@ with sync_playwright() as p:
     check("vouchers: no page errors", not errs, errs)
     ctx.close()
     ctx = b.new_context(viewport={"width": 400, "height": 900}); pg = ctx.new_page()
-    pg.add_init_script("localStorage.setItem('blocks:rewards:v1',JSON.stringify({custom:[{id:'treat',l:'dup',c:1},{id:'ok1',l:'Fine',c:7},{id:'b1',l:'',c:2},{id:'b2',l:'No',c:1.5},{id:'<x>',l:'Bad',c:2}],claims:[{id:'v1',r:'gone1',l:'Old <b>',e:'x',c:9,d:'2026-11-01',n:9,tasks:[{t:'ok',n:2},{t:5,n:1},{t:'big',n:9}]}]}))")
+    pg.add_init_script("localStorage.setItem('blocks:rewards:v1',JSON.stringify({custom:[{id:'treat',l:'dup',c:1},{id:'ok1',l:'Fine',c:7},{id:'b1',l:'',c:2},{id:'b2',l:'No',c:1.5},{id:'<x>',l:'Bad',c:2}],claims:[{id:'v1',r:'gone1',l:'Old <b>',e:'x',c:9,d:'2026-11-01',n:9,tasks:[{t:'ok',n:2},{t:5,n:1},{t:'big',n:0}]}]}))")
     pg.goto(LOCKED); pg.click("#starBtn"); pg.wait_for_timeout(200)
     check("bad custom rewards are dropped on load", pg.locator(C).count() == 0 and pg.locator("[data-reward='ok1']").count() == 1 and pg.locator("[data-reward]").count() == 3)
     pg.click("#vList button"); pg.wait_for_timeout(200)
@@ -247,6 +250,50 @@ with sync_playwright() as p:
         pg.click("#vShare")
     check("old voucher also saves as a JPG", dl.value.suggested_filename == "voucher-treat-2026-11-01.jpg")
     ctx.close()
+
+    # 11. spare stars from an unlock go back into the balance
+    seed_t = [{"id": "s3", "title": "Three", "size": 3, "day": "2026-12-02", "done": True},
+              {"id": "s2", "title": "Two", "size": 2, "day": "2026-12-02", "done": True},
+              {"id": "s4", "title": "Four", "size": 4, "day": "2026-12-02", "done": True}]
+    seed_s = [{"id": t["id"], "d": "2026-12-02", "n": t["size"]} for t in seed_t]
+    ctx = b.new_context(timezone_id="UTC", viewport={"width": 400, "height": 900})
+    ctx.clock.install(time=dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc))
+    seed_storage(ctx, {"blocks:v2": json.dumps(seed_t), "blocks:stars:v1": json.dumps(seed_s)})
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.goto(LOCKED); pg.wait_for_timeout(300)
+    pg.click("#starBtn"); T = "[data-reward='treat']"
+    pg.click(T + " [data-pick]"); pg.click("[data-alloc='s3']"); pg.click("[data-alloc='s2']"); pg.wait_for_timeout(100)
+    check("overflow note says spare stars return", "1 star over" in pg.inner_text(T) and "back into your balance" in pg.inner_text(T))
+    pg.click(T + " [data-claim]"); pg.wait_for_timeout(200)
+    check("spare star returns to the balance", pg.inner_text("#spend") == "5 stars to spend" and pg.inner_text("#wk2") == "5")
+    pg.click(T + " [data-pick]")
+    spare = pg.locator(T + " .pick button", has_text="Spare stars from Treat")
+    check("spare stars can be allocated like a task", spare.count() == 1 and "★ 1" in spare.inner_text())
+    spare.click(); pg.click("[data-alloc='s4']"); pg.wait_for_timeout(100); pg.click(T + " [data-claim]"); pg.wait_for_timeout(200)
+    check("spare stars are spent and the new overflow returns", pg.inner_text("#spend") == "1 star to spend" and pg.inner_text("#wk2") == "1")
+    pg.click("#vList button:first-child"); pg.wait_for_timeout(200)
+    check("voucher lists spare stars used", "Spare stars from Treat" in pg.inner_text("#vTasks") and "Four" in pg.inner_text("#vTasks"))
+    pg.click("#vClose"); pg.reload(); pg.wait_for_timeout(300)
+    check("spare balance persists", pg.inner_text("#wk2") == "1")
+    check("weekly count still shows stars earned", pg.inner_text("#wk") == "9")
+    check("spare stars: no page errors", not errs, errs)
+    ctx.close()
+
+    # 12. duplicate task check
+    pg = b.new_page(viewport={"width": 390, "height": 844}); pg.goto(LOCKED)
+    add(pg, "Laundry", 1); add(pg, "  laundry ", 2)
+    check("duplicate open task is not added", pg.locator(".blk").count() == 1 and pg.is_visible("#dup") and "already on Today" in pg.inner_text("#dup"))
+    check("duplicate message keeps the typed text", pg.input_value("#name") == "  laundry ")
+    pg.type("#name", "x"); pg.wait_for_timeout(50)
+    check("typing hides the duplicate message", not pg.is_visible("#dup"))
+    pg.fill("#name", "Laundry"); pg.click("#addBtn"); pg.wait_for_timeout(200); pg.click("#dupAdd"); pg.wait_for_timeout(400)
+    check("Add anyway adds the duplicate", pg.locator(".blk").count() == 2 and not pg.is_visible("#dup") and pg.input_value("#name") == "")
+    pg.click("#tTom"); add(pg, "Bins", 1); pg.click("#tToday"); add(pg, "BINS", 1)
+    check("duplicate on Tomorrow is caught from Today", "already on Tomorrow" in pg.inner_text("#dup") and pg.locator(".blk").count() == 2)
+    pg.fill("#name", ""); pg.locator(".blk").first.hover(); pg.mouse.down(); pg.wait_for_timeout(800); pg.mouse.up(); pg.wait_for_timeout(1300)
+    pg.locator(".blk").first.hover(); pg.mouse.down(); pg.wait_for_timeout(800); pg.mouse.up(); pg.wait_for_timeout(1300)
+    add(pg, "Laundry", 1)
+    check("a cleared task with the same name doesn't block adding", pg.locator(".blk").count() == 1 and not pg.is_visible("#dup"))
+    pg.close()
     b.close()
 
 print("\nALL PASSED" if not failures else f"\n{len(failures)} FAILED: {failures}")
