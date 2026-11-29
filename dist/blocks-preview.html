@@ -90,6 +90,7 @@ h2{font:600 0.9375rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;col
 .tsum{font-weight:400;font-size:0.875rem}.tstat{margin-left:auto;font-size:0.875rem;font-weight:600;white-space:nowrap}
 .tb{padding-bottom:0.5rem}
 .bankline{padding-bottom:0.75rem;margin-bottom:0.75rem;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:baseline;gap:0.375rem}.gold{color:var(--gold)}
+.rtiers{margin:0.25rem 0 0.75rem}.rtiers b{font-size:0.8125rem}
 .rrow{display:flex;gap:0.375rem;margin-bottom:0.5rem}.rrow input{flex:1;min-width:0}
 #rEmo{flex:none;width:3.5rem;text-align:center}.rrow .add{flex:1;width:auto;margin:0}
 .addr label{margin-bottom:0.5rem}
@@ -166,7 +167,8 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
       <div class="rw addr" role="group" aria-label="Add your own reward">
         <label for="rName">Add your own reward</label>
         <div class="rrow"><input type="text" id="rEmo" maxlength="8" placeholder="🎁" aria-label="Emoji (optional)" autocomplete="off"><input type="text" id="rName" maxlength="40" placeholder="Picnic in the park" autocomplete="off"></div>
-        <div class="rrow"><input type="number" id="rCost" min="1" max="99999" step="1" inputmode="numeric" placeholder="Star value" aria-label="Star value"><button class="add" type="button" id="rAdd">Add reward</button></div>
+        <div class="sizes rtiers" role="group" aria-label="Tier" id="rTiers"></div>
+        <button class="add" type="button" id="rAdd">Add reward</button>
         <p class="mute note" id="rMsg" role="status"></p>
       </div>
     </section>
@@ -216,12 +218,17 @@ var REWARDS=[
   {id:"aquarium",l:"Aquarium visit",e:"🐠",c:450},{id:"zoo",l:"Zoo visit",e:"🦁",c:500},{id:"train",l:"Train ride day",e:"🚂",c:550},
   {id:"themepark",l:"Theme park day",e:"🎢",c:600},{id:"spa",l:"Spa day",e:"🧖",c:800},{id:"weekend",l:"Weekend away",e:"🏕️",c:1000}],RK="blocks:rewards:v1",pick=null,justClaimed=null,lastClaim=null,rmArm=null,CUSTOM=[],vCur=null,vFrom=null;
 function allR(){return REWARDS.concat(CUSTOM)}
+var TIERS=[{id:"small",l:"Small",max:20},{id:"medium",l:"Medium",max:99},{id:"big",l:"Big",max:399},{id:"stretch",l:"Stretch",max:Infinity}],tierOpen={},tierNow={},rTier="small";
+function tierOf(r){if(r.custom)return r.t;for(var i=0;i<TIERS.length;i++)if(r.c<=TIERS[i].max)return TIERS[i].id}
+function tierCost(t){var c=REWARDS.filter(function(r){return tierOf(r)===t}).map(function(r){return r.c}).sort(function(a,b){return a-b}),m=c.length>>1;
+  return c.length%2?c[m]:Math.round((c[m-1]+c[m])/2)}
+function okTier(t){return TIERS.some(function(x){return x.id===t})}
 function rew(id){return allR().filter(function(r){return r.id===id})[0]}
 function str(x,max){return typeof x==="string"&&x.trim()?x.trim().slice(0,max):""}
 function okCost(x){return Number.isInteger(x)&&x>=1&&x<=99999}
 var rw=(function(){var v=null;try{v=JSON.parse(localStorage.getItem(RK)||"null")}catch(e){}if(!v||typeof v!=="object"||Array.isArray(v))v={};
   var seen=Object.create(null);REWARDS.forEach(function(r){seen[r.id]=1});
-  (Array.isArray(v.custom)?v.custom:[]).forEach(function(r){if(CUSTOM.length<50&&r&&typeof r==="object"&&IDRE.test(String(r.id))&&!seen[r.id]&&str(r.l,40)&&okCost(r.c)){seen[r.id]=1;CUSTOM.push({id:String(r.id),l:str(r.l,40),e:str(r.e,16)||"🎁",c:r.c,custom:true})}});
+  (Array.isArray(v.custom)?v.custom:[]).forEach(function(r){if(CUSTOM.length<50&&r&&typeof r==="object"&&IDRE.test(String(r.id))&&!seen[r.id]&&str(r.l,40)&&(okTier(r.t)||okCost(r.c))){var t=okTier(r.t)?r.t:tierOf({c:r.c});seen[r.id]=1;CUSTOM.push({id:String(r.id),l:str(r.l,40),e:str(r.e,16)||"🎁",t:t,c:tierCost(t),custom:true})}});
   var al=Object.create(null),a=v.alloc&&typeof v.alloc==="object"&&!Array.isArray(v.alloc)?v.alloc:{};
   Object.keys(a).forEach(function(k){if(IDRE.test(k)&&!gone[k]&&rew(a[k]))al[k]=a[k]});
   var sp=Array.isArray(v.spent)?v.spent.filter(function(x){return typeof x==="string"&&IDRE.test(x)&&!gone[x]}):[];
@@ -280,8 +287,6 @@ function free(){return stars.map(function(s){return unit(s.id)}).filter(function
 function plw(n,w){return n+" "+w+(n===1?"":"s")}
 function pl(n){return plw(n,"star")}
 function fd(k,o){var p=k.split("-");return new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString(undefined,o)}
-var TIERS=[{id:"small",l:"Small",max:20},{id:"medium",l:"Medium",max:99},{id:"big",l:"Big",max:399},{id:"stretch",l:"Stretch",max:Infinity}],tierOpen={},tierNow={};
-function tierOf(r){for(var i=0;i<TIERS.length;i++)if(r.c<=TIERS[i].max)return TIERS[i].id}
 function renderRewards(){
   prune();var fr=free(),h="";
   var bf=bankFree();$("spend").textContent=pl(fr.reduce(function(s,x){return s+x.n},0)+bf)+" to spend";
@@ -303,9 +308,9 @@ function renderRewards(){
     if(justClaimed===r.id)h+="<p class='note'>Unlocked. Enjoy your "+esc(r.l.toLowerCase())+"! "+esc(r.e)+" <button class='lnk' type='button' data-voucher='"+esc(lastClaim)+"'>Open voucher</button></p>";
     else if(cl.length)h+="<p class='mute note'>Unlocked "+plw(cl.length,"time")+", last on "+esc(fd(cl[cl.length-1].d,{day:"numeric",month:"short"}))+"</p>";
     h+="</div>";cards[r.id]=h});
-  var groups=TIERS.map(function(t){return{t:t,rs:REWARDS.filter(function(r){return tierOf(r)===t.id})}}).concat([{t:{id:"mine",l:"Your rewards"},rs:CUSTOM}]);
+  var groups=TIERS.map(function(t){return{t:t,rs:allR().filter(function(r){return tierOf(r)===t.id})}});
   groups.forEach(function(g){if(!g.rs.length)return;
-    var busyN=0,readyN=0,auto=g.t.id==="small"||g.t.id==="mine";
+    var busyN=0,readyN=0,auto=g.t.id==="small";
     g.rs.forEach(function(r){var a=allocTo(r.id);if(a.n>=r.c)readyN++;else if(a.n>0)busyN++;if(a.n>0||pick===r.id||justClaimed===r.id||rmArm===r.id)auto=true});
     var open=g.t.id in tierOpen?tierOpen[g.t.id]:auto;tierNow[g.t.id]=open;
     var cs=g.rs.map(function(r){return r.c}),lo=Math.min.apply(null,cs),hi=Math.max.apply(null,cs);
@@ -357,15 +362,18 @@ $("vShare").onclick=function(){var c=vCur;if(!c||c.shared)return;var cv=vImage(c
 $("vClose").onclick=closeV;
 $("voucher").addEventListener("click",function(e){if(e.target===$("voucher"))closeV()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeV()});
-function addReward(){var n=$("rName").value.trim(),em=$("rEmo").value.trim(),c=Number($("rCost").value);
+function paintTiers(){var h="";TIERS.forEach(function(t){h+="<button type='button' data-rtier='"+t.id+"' aria-pressed='"+(rTier===t.id)+"'>"+t.l+"<b class='gold'>★ "+tierCost(t.id)+"</b></button>"});$("rTiers").innerHTML=h}
+$("rTiers").addEventListener("click",function(e){var b=e.target.closest("[data-rtier]");if(b){rTier=b.dataset.rtier;paintTiers()}});
+paintTiers();
+function addReward(){var n=$("rName").value.trim(),em=$("rEmo").value.trim(),t=rTier,c=tierCost(t);
   if(!n){$("rMsg").textContent="Give the reward a name.";$("rName").focus();return}
-  if(!okCost(c)){$("rMsg").textContent="Star value must be a whole number from 1 to 99999.";$("rCost").focus();return}
   if(CUSTOM.length>=50){$("rMsg").textContent="That’s the most rewards you can add. Remove one first.";return}
   var id;do{id="c"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36)}while(rew(id));
-  CUSTOM.push({id:id,l:n.slice(0,40),e:em.slice(0,16)||"🎁",c:c,custom:true});
-  $("rName").value="";$("rEmo").value="";$("rCost").value="";$("rMsg").textContent="Added "+n.slice(0,40)+".";render()}
+  CUSTOM.push({id:id,l:n.slice(0,40),e:em.slice(0,16)||"🎁",t:t,c:c,custom:true});tierOpen[t]=true;
+  var tl=TIERS.filter(function(x){return x.id===t})[0].l;
+  $("rName").value="";$("rEmo").value="";$("rMsg").textContent="Added "+n.slice(0,40)+" to "+tl+" (★ "+c+").";render()}
 $("rAdd").onclick=addReward;
-["rName","rEmo","rCost"].forEach(function(i){$(i).addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();addReward()}})});
+["rName","rEmo"].forEach(function(i){$(i).addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();addReward()}})});
 function award(t){stars=stars.filter(function(s){return s.id!==t.id});stars.push({id:t.id,d:key(0),n:t.size})}
 function floatStars(b,n){
   if(!b.animate)return;var w=$("wrap").getBoundingClientRect(),r=b.getBoundingClientRect(),p=document.createElement("div");

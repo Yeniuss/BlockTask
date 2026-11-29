@@ -197,7 +197,7 @@ with sync_playwright() as p:
 
     # 9. custom rewards, repeat claims, vouchers and sharing
     seed_t = [{"id": f"q{i}", "title": t, "size": z, "day": "2026-12-02", "done": True}
-              for i, (t, z) in enumerate([("Wash car", 2), ("Mow lawn", 1), ("Fold <b>towels</b>", 2), ("Read 'book'", 1)])]
+              for i, (t, z) in enumerate([("Wash car", 4), ("Mow lawn", 4), ("Fold <b>towels</b>", 4), ("Read 'book'", 4)])]
     seed_s = [{"id": t["id"], "d": "2026-12-02", "n": t["size"]} for t in seed_t]
     ctx = b.new_context(timezone_id="UTC", viewport={"width": 400, "height": 900})
     ctx.clock.install(time=dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc))
@@ -206,13 +206,17 @@ with sync_playwright() as p:
     pg.click("#starBtn"); pg.wait_for_timeout(200)
     pg.click("#rAdd")
     check("custom reward needs a name", pg.inner_text("#rMsg") == "Give the reward a name.")
-    pg.fill("#rName", "Movie <i>night</i>"); pg.fill("#rCost", "0"); pg.press("#rCost", "Enter")
-    check("custom reward needs a valid star value", "whole number" in pg.inner_text("#rMsg"))
-    pg.fill("#rEmo", "🎬"); pg.fill("#rCost", "3"); pg.press("#rName", "Enter"); pg.wait_for_timeout(100)
+    tiers = [" ".join(x.inner_text().split()) for x in pg.query_selector_all("#rTiers button")]
+    check("tier buttons show each tier's median cost", tiers == ["Small ★ 8", "Medium ★ 45", "Big ★ 200", "Stretch ★ 575"], tiers)
+    check("Small is the default tier", pg.get_attribute("[data-rtier='small']", "aria-pressed") == "true")
+    pg.fill("#rName", "Movie <i>night</i>"); pg.fill("#rEmo", "🎬"); pg.press("#rName", "Enter"); pg.wait_for_timeout(100)
+    check("adding confirms the tier and cost", pg.inner_text("#rMsg") == "Added Movie <i>night</i> to Small (★ 8).")
     C = ".rw[data-custom]"
     check("custom reward added with emoji, escaped name and value", pg.locator(C).count() == 1 and pg.locator(C + " .sh i").count() == 0
-          and "🎬 Movie <i>night</i>" in pg.inner_text(C) and "0 / 3" in pg.inner_text(C))
-    pg.fill("#rName", "Plain"); pg.fill("#rCost", "2"); pg.click("#rAdd"); pg.wait_for_timeout(100)
+          and "🎬 Movie <i>night</i>" in pg.inner_text(C) and "0 / 8" in pg.inner_text(C))
+    pg.fill("#rName", "Plain"); pg.click("[data-rtier='medium']"); pg.click("#rAdd"); pg.wait_for_timeout(100)
+    check("custom reward costs its tier's median and sits in that tier", "0 / 45" in pg.inner_text(C + " >> nth=1")
+          and pg.evaluate("document.querySelectorAll('[data-tier=medium] .rw[data-custom]').length") == 1)
     check("emoji defaults to a gift", "🎁 Plain" in pg.inner_text(C + " >> nth=1"))
     pg.click(C + " >> nth=0 >> [data-pick]"); pg.click("[data-alloc='q0']"); pg.click("[data-alloc='q1']")
     pg.click(C + " >> nth=0 >> [data-claim]"); pg.wait_for_timeout(200)
@@ -221,7 +225,7 @@ with sync_playwright() as p:
     check("custom reward can be claimed more than once", pg.locator("#vList button").count() == 2 and pg.is_visible("#vSec"))
     pg.click(C + " >> nth=0 >> [data-voucher]"); pg.wait_for_timeout(300)
     vt = pg.inner_text("#voucher")
-    check("voucher shows reward, star value and earning tasks", pg.is_visible("#voucher") and "Movie <i>night</i>" in vt and "★ 3 stars" in vt
+    check("voucher shows reward, star value and earning tasks", pg.is_visible("#voucher") and "Movie <i>night</i>" in vt and "★ 8 stars" in vt
           and "Fold <b>towels</b>" in vt and "Read 'book'" in vt and "Wash car" not in vt, vt)
     with pg.expect_download() as dl:
         pg.click("#vShare")
@@ -253,9 +257,11 @@ with sync_playwright() as p:
     check("vouchers: no page errors", not errs, errs)
     ctx.close()
     ctx = b.new_context(viewport={"width": 400, "height": 900}); pg = ctx.new_page()
-    pg.add_init_script("localStorage.setItem('blocks:rewards:v1',JSON.stringify({custom:[{id:'treat',l:'dup',c:1},{id:'ok1',l:'Fine',c:7},{id:'b1',l:'',c:2},{id:'b2',l:'No',c:1.5},{id:'<x>',l:'Bad',c:2}],claims:[{id:'v1',r:'gone1',l:'Old <b>',e:'x',c:9,d:'2026-11-01',n:9,tasks:[{t:'ok',n:2},{t:5,n:1},{t:'big',n:0}]}]}))")
+    pg.add_init_script("localStorage.setItem('blocks:rewards:v1',JSON.stringify({custom:[{id:'treat',l:'dup',c:1},{id:'ok1',l:'Fine',c:7},{id:'ok2',l:'Tiered',t:'big'},{id:'b3',l:'Huge',t:'huge'},{id:'b1',l:'',c:2},{id:'b2',l:'No',c:1.5},{id:'<x>',l:'Bad',c:2}],claims:[{id:'v1',r:'gone1',l:'Old <b>',e:'x',c:9,d:'2026-11-01',n:9,tasks:[{t:'ok',n:2},{t:5,n:1},{t:'big',n:0}]}]}))")
     pg.goto(LOCKED); pg.click("#starBtn"); pg.wait_for_timeout(200)
-    check("bad custom rewards are dropped on load", pg.locator(C).count() == 1 and pg.locator("[data-reward='ok1']").count() == 1 and pg.locator("[data-reward]").count() == 29)
+    check("bad custom rewards are dropped on load", pg.locator(C).count() == 2 and pg.locator("[data-reward='ok1']").count() == 1 and pg.locator("[data-reward]").count() == 30)
+    tx = lambda rid: pg.evaluate(f"document.querySelector(\"[data-reward='{rid}']\").textContent")
+    check("old star values map to a tier and take its cost", "/ 8" in tx("ok1") and "/ 200" in tx("ok2"), [tx("ok1"), tx("ok2")])
     pg.click("#vList button"); pg.wait_for_timeout(200)
     check("vouchers for deleted rewards still open, with bad task rows dropped", pg.inner_text("#vTitle") == "Old <b>" and pg.locator("#vTasks li").count() == 1)
     ctx.close()
@@ -354,10 +360,10 @@ with sync_playwright() as p:
     pg.click("#starBtn"); scan("stars, 1 star")
     check("Stars screen says '1 gold star this week' and '1 star to spend'",
           " ".join(pg.inner_text(".stars .sh").split()).startswith("★ 1 gold star this week") and pg.inner_text("#spend") == "1 star to spend")
-    pg.fill("#rName", "Tiny"); pg.fill("#rCost", "1"); pg.click("#rAdd")
-    pg.click(".rw[data-custom] [data-pick]"); scan("picker")
-    pg.click(".rw[data-custom] [data-alloc]"); scan("full")
-    pg.click(".rw[data-custom] [data-claim]"); scan("unlocked once")
+    pg.click("#backBtn"); add(pg, "Four", 4); hold_clear(pg); pg.click("#starBtn")
+    pg.click("[data-reward='treat'] [data-pick]"); scan("picker")
+    pg.locator("[data-reward='treat'] [data-alloc]", has_text="Four").click(); scan("full")
+    pg.click("[data-reward='treat'] [data-claim]"); scan("unlocked once")
     pg.click("#vList button"); scan("voucher")
     pg.click("#vClose"); pg.click("#backBtn")
     add(pg, "Two", 2); add(pg, "Three", 3); hold_clear(pg); scan("several")
@@ -389,8 +395,9 @@ with sync_playwright() as p:
     check("tier open state resets on reload", opened()["small"])
     pg.click("[data-reward='zoo'] [data-unalloc]"); pg.click("[data-reward='treat'] [data-pick]"); pg.click("[data-alloc='z1']"); pg.wait_for_timeout(50)
     check("tier header flags a reward ready to unlock", "1 ready to unlock" in hdr("small"), hdr("small"))
-    pg.fill("#rName", "Mine"); pg.fill("#rCost", "3"); pg.click("#rAdd"); pg.wait_for_timeout(50)
-    check("custom rewards get their own open group", opened().get("mine") is True and "Your rewards 1 reward · ★ 3" in hdr("mine"))
+    pg.click("[data-tier-btn='big']"); pg.wait_for_timeout(50)
+    pg.fill("#rName", "Mine"); pg.click("[data-rtier='big']"); pg.click("#rAdd"); pg.wait_for_timeout(50)
+    check("custom reward opens its tier and counts in the header", opened()["big"] and "Big 8 rewards" in hdr("big") and pg.is_visible("[data-tier=big] .rw[data-custom]"), hdr("big"))
     check("tiers: no page errors", not errs, errs)
     ctx.close()
     b.close()

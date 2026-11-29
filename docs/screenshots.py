@@ -25,7 +25,7 @@ for i, (t, n, d) in enumerate(cleared):
     tasks.append({"id": f"c{i}", "title": t, "size": n, "day": d, "done": True})
     stars.append({"id": f"c{i}", "d": d, "n": n})
 rewards = {
-    "custom": [{"id": "craft", "l": "Craft afternoon", "e": "🎨", "c": 6}],
+    "custom": [{"id": "craft", "l": "Craft afternoon", "e": "🎨", "t": "small"}],
     "alloc": {"c2": "craft", "c3": "craft"},
     "spent": ["c0", "c1"], "bank": 0, "bankAlloc": {},
     "claims": [{"id": "v1", "r": "treat", "l": "Treat", "e": "🍦", "c": 4, "d": "2026-11-30", "n": 4,
