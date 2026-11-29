@@ -98,6 +98,7 @@ h2{font:600 0.9375rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;col
 .vt{list-style:none;margin:0;padding:0;text-align:left;display:grid;gap:0.25rem}
 .vt li{display:flex;justify-content:space-between;gap:0.5rem;padding:0.375rem 0.625rem;background:var(--bg);border-radius:0.5rem;font-size:0.875rem;overflow-wrap:anywhere}
 .vt li b{flex:none;color:var(--gold)}
+.vc{color:var(--s2);font-weight:800;font-size:1.125rem;margin:1rem 0 0}
 .vb{display:flex;gap:0.5rem;margin-top:1rem}.vb .add{flex:1}
 .emo{font-size:1.25rem;line-height:1;vertical-align:-0.125rem}
 .rw .lnk{padding-left:0;margin-top:0.25rem}.rw .lnk+.lnk{margin-left:1rem}
@@ -120,7 +121,7 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
   <div id="planner">
   <div class="colA">
   <div class="top"><div><h1 id="title">Today</h1>
-  <p class="date" id="date"></p></div><button class="starbtn" id="starBtn" aria-label="Gold stars this week. Open star tracker"><span class="g">★</span> <b id="wk2">0</b></button></div>
+  <p class="date" id="date"></p></div><button class="starbtn" id="starBtn" aria-label="Gold stars saved. Open star tracker"><span class="g">★</span> <b id="wk2">0</b></button></div>
   <div class="tabs" role="group" aria-label="Day">
     <button id="tToday" aria-pressed="true">Today</button>
     <button id="tTom" aria-pressed="false">Tomorrow</button>
@@ -158,7 +159,7 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
       </div>
     </section>
     <section class="stars" aria-label="Vouchers" id="vSec" hidden>
-      <div class="sh"><div>Vouchers</div><span class="mute">Tap one to share it</span></div>
+      <div class="sh"><div>Vouchers</div><span class="mute">Tap one to open it</span></div>
       <div class="pick" id="vList"></div>
     </section>
   </div>
@@ -172,6 +173,7 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
     <p class="mute vd" id="vDate"></p>
     <div class="vh">Earned by</div>
     <ul class="vt" id="vTasks"></ul>
+    <p class="vc" id="vDone" hidden></p>
     <div class="vb"><button class="add" type="button" id="vShare">Share</button><button class="starbtn" type="button" id="vClose">Close</button></div>
     <p class="mute note" id="vMsg" role="status"></p>
   </div>
@@ -187,7 +189,7 @@ tasks=arr(KEY);if(!tasks.length)tasks=arr("blocks:v1");
 tasks=tasks.filter(function(t){return t&&typeof t==="object"&&IDRE.test(String(t.id))&&typeof t.title==="string"&&DRE.test(String(t.day))&&[1,2,3,4].indexOf(t.size)>-1}).map(function(t){return{id:String(t.id),title:t.title.slice(0,80),size:t.size,day:t.day,done:t.done===true,hid:t.hid===true}});
 var SK="blocks:stars:v1",stars=arr(SK).filter(function(s){return s&&IDRE.test(String(s.id))&&DRE.test(String(s.d))&&Number.isInteger(s.n)&&s.n>=1&&s.n<=4}).map(function(s){return{id:String(s.id),d:s.d,n:s.n}});
 var gone={};tasks.forEach(function(t){if(t.hid)gone[t.id]=1});tasks=tasks.filter(function(t){return!gone[t.id]});stars=stars.filter(function(s){return!gone[s.id]});
-var REWARDS=[{id:"treat",l:"Treat",e:"🍦",c:4},{id:"zoo",l:"Zoo visit",e:"🦁",c:500}],RK="blocks:rewards:v1",pick=null,justClaimed=null,lastClaim=null,rmArm=null,CUSTOM=[],vCur=null,vBlob=null,vFrom=null;
+var REWARDS=[{id:"treat",l:"Treat",e:"🍦",c:4},{id:"zoo",l:"Zoo visit",e:"🦁",c:500}],RK="blocks:rewards:v1",pick=null,justClaimed=null,lastClaim=null,rmArm=null,CUSTOM=[],vCur=null,vFrom=null;
 function allR(){return REWARDS.concat(CUSTOM)}
 function rew(id){return allR().filter(function(r){return r.id===id})[0]}
 function str(x,max){return typeof x==="string"&&x.trim()?x.trim().slice(0,max):""}
@@ -204,7 +206,7 @@ var rw=(function(){var v=null;try{v=JSON.parse(localStorage.getItem(RK)||"null")
     var R=rew(c.r),l=str(c.l,40)||(R?R.l:"");if(!l)return;
     var id=IDRE.test(String(c.id))&&!cids[c.id]?String(c.id):"k"+i+"x"+cl.length;cids[id]=1;
     var ts=Array.isArray(c.tasks)?c.tasks.filter(function(t){return t&&typeof t==="object"&&str(t.t,80)&&Number.isInteger(t.n)&&t.n>=1&&t.n<=4}).slice(0,5000).map(function(t){return{t:str(t.t,80),n:t.n}}):[];
-    cl.push({id:id,r:String(c.r),l:l,e:str(c.e,16)||(R?R.e:"🎁"),c:okCost(c.c)?c.c:(R?R.c:c.n),d:c.d,n:c.n,tasks:ts})});
+    cl.push({id:id,r:String(c.r),l:l,e:str(c.e,16)||(R?R.e:"🎁"),c:okCost(c.c)?c.c:(R?R.c:c.n),d:c.d,n:c.n,tasks:ts,shared:c.shared===true,sd:DRE.test(String(c.sd))?c.sd:c.d})});
   return{alloc:al,spent:sp,claims:cl,custom:CUSTOM}})();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(SK,JSON.stringify(stars));localStorage.setItem(RK,JSON.stringify(rw))}catch(e){}}
 function $(id){return document.getElementById(id)}
@@ -228,9 +230,10 @@ function renderStars(){
   for(var i=0;i<7;i++){var d=new Date(m);d.setDate(m.getDate()+i);var k=dk(d);
     var n=stars.reduce(function(s,x){return x.d===k?s+x.n:s},0);tot+=n;
     h+="<div class='dy"+(k===today?" now":"")+(n?" has":"")+"'><span>"+L[i]+"</span><i>★</i><b>"+n+"</b></div>"}
-  $("days").innerHTML=h;$("wk").textContent=tot;$("wk2").textContent=tot;
-  var sb=$("starBtn");if(lastTot!==null&&tot>lastTot&&sb.animate&&!calm)sb.animate([{transform:"scale(1)"},{transform:"scale(1.3)"},{transform:"scale(1)"}],{duration:500,delay:450});
-  lastTot=tot;
+  $("days").innerHTML=h;$("wk").textContent=tot;
+  var bal=stars.reduce(function(s,x){return spent(x.id)?s:s+x.n},0);$("wk2").textContent=bal;
+  var sb=$("starBtn");if(lastTot!==null&&bal>lastTot&&sb.animate&&!calm)sb.animate([{transform:"scale(1)"},{transform:"scale(1.3)"},{transform:"scale(1)"}],{duration:500,delay:450});
+  lastTot=bal;
   var ch="";for(var j=1;j<=4;j++){var w=mon(-j);ch+="<span class='chip'>"+w.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" <b>★ "+weekTotal(-j)+"</b></span>"}
   $("past").innerHTML=ch;
   renderRewards();
@@ -250,26 +253,24 @@ function renderRewards(){
     h+="<div class='rw' data-reward='"+esc(r.id)+"'><div class='sh'><div><span class='emo' aria-hidden='true'>"+esc(r.e)+"</span> "+esc(r.l)+" <span class='mute'>★ "+r.c+"</span></div><span class='mute'>"+Math.min(a.n,r.c)+" / "+r.c+"</span></div>";
     h+="<div class='bar'><i style='width:"+Math.min(100,a.n/r.c*100)+"%'></i></div>";
     if(a.ids.length){h+="<div class='chips'>";a.ids.forEach(function(id){var t=find(id);h+="<button class='chip' data-unalloc='"+esc(id)+"' aria-label='Take "+esc(t.title)+" off "+esc(r.l)+"'>"+esc(t.title)+" <b>★ "+starOf(id).n+"</b> ✕</button>"});h+="</div>"}
-    if(full){h+="<button class='add' type='button' data-claim='"+esc(r.id)+"'>Claim "+esc(r.l)+"</button>";
+    if(full){h+="<button class='add' type='button' data-claim='"+esc(r.id)+"'>Unlock "+esc(r.l)+"</button>";
       if(a.n>r.c)h+="<p class='mute note'>"+pl(a.n-r.c)+" over. They will be spent too.</p>"}
     else{h+="<button class='lnk' type='button' data-pick='"+esc(r.id)+"' aria-expanded='"+(pick===r.id)+"'>"+(pick===r.id?"Done":"Add stars from cleared tasks")+"</button>";
       if(pick===r.id){h+="<div class='pick'>";
         fr.forEach(function(x){h+="<button type='button' data-alloc='"+esc(x.id)+"' data-r='"+esc(r.id)+"'><span>"+esc(find(x.id).title)+" <span class='mute'>"+esc(fd(x.d,{weekday:"short",day:"numeric",month:"short"}))+"</span></span><b>★ "+x.n+"</b></button>"});
         if(!fr.length)h+="<p class='mute note'>No cleared tasks with stars to spend yet.</p>";h+="</div>"}}
     if(r.custom)h+="<button class='lnk' type='button' data-rmr='"+esc(r.id)+"'>"+(rmArm===r.id?"Tap again to remove "+esc(r.l):"Remove reward")+"</button>";
-    if(justClaimed===r.id)h+="<p class='note'>Unlocked. Enjoy your "+esc(r.l.toLowerCase())+"! "+esc(r.e)+" <button class='lnk' type='button' data-voucher='"+esc(lastClaim)+"'>Share voucher</button></p>";
-    else if(cl.length)h+="<p class='mute note'>Claimed "+cl.length+(cl.length===1?" time":" times")+", last on "+esc(fd(cl[cl.length-1].d,{day:"numeric",month:"short"}))+"</p>";
+    if(justClaimed===r.id)h+="<p class='note'>Unlocked. Enjoy your "+esc(r.l.toLowerCase())+"! "+esc(r.e)+" <button class='lnk' type='button' data-voucher='"+esc(lastClaim)+"'>Open voucher</button></p>";
+    else if(cl.length)h+="<p class='mute note'>Unlocked "+cl.length+(cl.length===1?" time":" times")+", last on "+esc(fd(cl[cl.length-1].d,{day:"numeric",month:"short"}))+"</p>";
     h+="</div>"});
   $("rewards").innerHTML=h;
-  var v="";rw.claims.slice().reverse().forEach(function(c){v+="<button type='button' data-voucher='"+esc(c.id)+"'><span>"+esc(c.e)+" "+esc(c.l)+" <span class='mute'>"+esc(fd(c.d,{day:"numeric",month:"short",year:"numeric"}))+"</span></span><b>★ "+c.c+"</b></button>"});
+  var v="";rw.claims.slice().reverse().forEach(function(c){v+="<button type='button' data-voucher='"+esc(c.id)+"'><span>"+esc(c.e)+" "+esc(c.l)+" <span class='mute'>"+esc(fd(c.d,{day:"numeric",month:"short",year:"numeric"}))+(c.shared?" · Claimed":"")+"</span></span><b>★ "+c.c+"</b></button>"});
   $("vList").innerHTML=v;$("vSec").hidden=!rw.claims.length;
 }
-function vText(c){var t=c.e+" "+c.l+"\nReward voucher worth ★ "+c.c+"\nClaimed "+fd(c.d,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
-  if(c.tasks.length){t+="\n\nEarned by:";c.tasks.forEach(function(x){t+="\n• "+x.t+" (★ "+x.n+")"})}return t}
 function fit(x,t,w){if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…"}
 function vImage(c){try{
   var W=1080,P=80,list=c.tasks.slice(0,14),more=c.tasks.length-list.length,rows=list.length+(more?1:0)+(c.tasks.length?0:1),H=640+rows*64+80;
-  var cv=document.createElement("canvas");cv.width=W;cv.height=H;var x=cv.getContext("2d");if(!x||!cv.toBlob)return;
+  var cv=document.createElement("canvas");cv.width=W;cv.height=H;var x=cv.getContext("2d");if(!x)return null;
   var cs=getComputedStyle(document.documentElement),col=function(n){return cs.getPropertyValue(n).trim()},F="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
   x.fillStyle=col("--bg");x.fillRect(0,0,W,H);x.beginPath();if(x.roundRect)x.roundRect(28,28,W-56,H-56,48);else x.rect(28,28,W-56,H-56);
   x.fillStyle=col("--surf");x.fill();x.setLineDash([26,18]);x.lineWidth=8;x.strokeStyle=col("--gold");x.stroke();x.setLineDash([]);
@@ -277,28 +278,31 @@ function vImage(c){try{
   x.font="140px "+F;x.fillText(c.e,W/2,290);
   x.fillStyle=col("--ink");x.font="800 72px "+F;x.fillText(fit(x,c.l,W-2*P),W/2,395);
   x.fillStyle=col("--gold");x.font="800 50px "+F;x.fillText("★ "+c.c+(c.c===1?" star":" stars"),W/2,465);
-  x.fillStyle=col("--mute");x.font="34px "+F;x.fillText("Claimed "+fd(c.d,{day:"numeric",month:"long",year:"numeric"}),W/2,522);
+  x.fillStyle=col("--mute");x.font="34px "+F;x.fillText("Unlocked "+fd(c.d,{day:"numeric",month:"long",year:"numeric"}),W/2,522);
   x.textAlign="left";x.fillStyle=col("--ink");x.font="600 38px "+F;x.fillText("Earned by",P,610);
   var y=610;x.font="34px "+F;
   list.forEach(function(t){y+=64;x.textAlign="left";x.fillStyle=col("--ink");x.fillText(fit(x,t.t,W-2*P-130),P,y);x.textAlign="right";x.fillStyle=col("--gold");x.fillText("★ "+t.n,W-P,y)});
   x.textAlign="left";x.fillStyle=col("--mute");
   if(more){y+=64;x.fillText("+ "+more+" more "+(more===1?"task":"tasks"),P,y)}
   if(!c.tasks.length){y+=64;x.fillText("Task list not recorded",P,y)}
-  cv.toBlob(function(b){if(vCur===c)vBlob=b},"image/png")}catch(e){}}
+  return cv}catch(e){return null}}
 function vMsg(t){$("vMsg").textContent=t}
-function openV(id,from){var c=rw.claims.filter(function(k){return k.id===id})[0];if(!c)return;vCur=c;vBlob=null;vFrom=from||null;
+function openV(id,from){var c=rw.claims.filter(function(k){return k.id===id})[0];if(!c)return;vCur=c;vFrom=from||null;
   $("vEmo").textContent=c.e;$("vTitle").textContent=c.l;$("vStars").textContent="★ "+c.c+(c.c===1?" star":" stars");
-  $("vDate").textContent="Claimed "+fd(c.d,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  $("vDate").textContent="Unlocked "+fd(c.d,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   var h="";c.tasks.forEach(function(t){h+="<li><span>"+esc(t.t)+"</span><b>★ "+t.n+"</b></li>"});
   $("vTasks").innerHTML=h||"<li><span class='mute'>Task list not recorded</span></li>";vMsg("");
-  $("voucher").hidden=false;vImage(c);$("vShare").focus()}
-function closeV(){if($("voucher").hidden)return;$("voucher").hidden=true;vCur=null;vBlob=null;var f=vFrom&&document.querySelector("[data-voucher='"+vFrom+"']");vFrom=null;if(f)f.focus()}
-function copyV(t){var no=function(){vMsg("Sharing isn’t available here. Take a screenshot of the voucher instead.")};
-  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){vMsg("Voucher copied. Paste it into a message to share it.")},no);return}}catch(e){}no()}
-$("vShare").onclick=function(){var c=vCur;if(!c)return;var t=vText(c),d={title:c.l+" voucher",text:t};
-  if(!navigator.share){copyV(t);return}
-  try{if(vBlob&&window.File&&navigator.canShare){var f=new File([vBlob],"voucher.png",{type:"image/png"});if(navigator.canShare({files:[f]}))d.files=[f]}}catch(e){}
-  try{navigator.share(d).then(function(){vMsg("Shared.")},function(e){if(e&&e.name==="AbortError")return;copyV(t)})}catch(e){copyV(t)}};
+  $("voucher").hidden=false;paintV();(c.shared?$("vClose"):$("vShare")).focus()}
+function paintV(){var c=vCur;if(!c)return;$("vShare").hidden=c.shared;$("vDone").hidden=!c.shared;
+  $("vDone").textContent=c.shared?"✓ Claimed "+fd(c.sd,{day:"numeric",month:"long",year:"numeric"}):""}
+function closeV(){if($("voucher").hidden)return;$("voucher").hidden=true;vCur=null;var f=vFrom&&document.querySelector("[data-voucher='"+vFrom+"']");vFrom=null;if(f)f.focus()}
+function vName(c){var n=c.l.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40);return "voucher-"+(n||"reward")+"-"+c.d+".jpg"}
+$("vShare").onclick=function(){var c=vCur;if(!c||c.shared)return;var cv=vImage(c),url=null;
+  try{url=cv&&cv.toDataURL("image/jpeg",0.92)}catch(e){}
+  if(!url||url.indexOf("data:image/jpeg")!==0){vMsg("Couldn’t make the image here. Take a screenshot of the voucher instead.");return}
+  var a=document.createElement("a"),n=vName(c);a.href=url;a.download=n;a.hidden=true;document.body.appendChild(a);a.click();a.remove();
+  c.shared=true;c.sd=key(0);save();renderRewards();paintV();$("vClose").focus();
+  vMsg("Saved "+n+". Find it in your downloads to share it. This voucher is now claimed.")};
 $("vClose").onclick=closeV;
 $("voucher").addEventListener("click",function(e){if(e.target===$("voucher"))closeV()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeV()});
