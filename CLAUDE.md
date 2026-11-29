@@ -18,10 +18,11 @@ A single-file HTML app. You add tasks, pick a size (1-4 blocks), and each task b
 - Unfinished tasks carry over to the new Today at midnight (checked on load, every 60s and on tab focus).
 - Hold to clear takes 600ms. A tap does nothing. Moving the pointer off the block cancels the hold. The clear animation has a 900ms fallback timer so it cannot lock.
 - Stars go to the day the task is cleared, not the day it was planned. Undo takes the stars back. Remove (from the Cleared list) deletes the task and its stars. Tasks that older versions only hid (`hid:true`) are deleted on load.
-- Weeks start Monday. The star counter top right opens the Stars tab (this week by day plus the previous 4 weeks).
+- Weeks start Monday. The star counter top right opens the Stars tab (this week by day plus the previous 4 weeks, then Rewards).
+- Rewards (in `REWARDS`): Treat costs 4 stars, Zoo visit 500. To fill a reward you allocate cleared tasks to it, and each task brings its star value. A task can be allocated to one reward at a time, and allocations are saved, so big rewards build up over time. Claim appears once the allocated stars reach the cost, and claiming spends all of them, including any extra (the app warns first). Rewards can be claimed again. Spent tasks show "Spent" instead of Undo in the Cleared list. Undo or Remove of an allocated but unclaimed task takes it off the reward. Spending does not change the weekly star counts, which show stars earned.
 - Six synthesized chimes (Web Audio, no files) play in shuffled order with no repeats until all have played and no back-to-back repeat across reshuffles. Affirmations (15) are shown as the add box placeholder and change only when a task is added or cleared.
 - Layout is fluid: lengths are in rem, root font size is `clamp(16px, 12px + .9vmin, 26px)`. Landscape at 900px or wider uses two columns (grid left, add box and Cleared list right) with 5 columns, and 6 at 1400px or wider. Phones use 4 columns.
-- localStorage keys: `blocks:v2` (tasks), `blocks:stars:v1` (stars). If `blocks:v2` is empty, tasks are imported from the older `blocks:v1` key.
+- localStorage keys: `blocks:v2` (tasks), `blocks:stars:v1` (stars), `blocks:rewards:v1` (allocations, spent task ids, claims). If `blocks:v2` is empty, tasks are imported from the older `blocks:v1` key.
 
 ## Deploying to Home Assistant
 Copy `dist/blocks.html` to `/config/www/`. The dashboard is an iframe card with `url: /local/blocks.html?v=N`. Bump `N` on every update, because the Android app caches hard. Settings > Companion App > Troubleshooting > Reset frontend cache also works. Never clear the app's data, as that also wipes saved tasks.

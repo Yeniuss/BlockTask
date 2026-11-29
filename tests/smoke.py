@@ -129,6 +129,45 @@ with sync_playwright() as p:
     check("each deck of 6 plays every chime once", sorted(seq[0:6]) == list(range(6)) and sorted(seq[6:12]) == list(range(6)), seq)
     check("no back-to-back chime repeat", all(a != c for a, c in zip(seq, seq[1:])), seq)
     ctx.close()
+
+    # 8. rewards: allocate cleared tasks' stars, claim, spent, persistence
+    seed_t = [{"id": "r3", "title": "Big one", "size": 3, "day": "2026-12-02", "done": True},
+              {"id": "r2", "title": "Mid one", "size": 2, "day": "2026-12-02", "done": True},
+              {"id": "r1", "title": "Small one", "size": 1, "day": "2026-12-02", "done": True}]
+    seed_s = [{"id": "r3", "d": "2026-12-02", "n": 3}, {"id": "r2", "d": "2026-12-02", "n": 2}, {"id": "r1", "d": "2026-12-02", "n": 1}]
+    ctx = b.new_context(timezone_id="UTC", viewport={"width": 400, "height": 900}); pg = ctx.new_page(); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script("if(!localStorage.getItem('blocks:v2')){localStorage.setItem('blocks:v2',%s);localStorage.setItem('blocks:stars:v1',%s)}"
+                       % (json.dumps(json.dumps(seed_t)), json.dumps(json.dumps(seed_s))))
+    pg.clock.install(time=dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc)); pg.goto(LOCKED); pg.wait_for_timeout(300)
+    pg.click("#starBtn"); pg.wait_for_timeout(200)
+    T, Z = "[data-reward='treat']", "[data-reward='zoo']"
+    check("rewards list Treat (4) and Zoo visit (500)", "Treat" in pg.inner_text(T) and "0 / 4" in pg.inner_text(T) and "Zoo visit" in pg.inner_text(Z) and "0 / 500" in pg.inner_text(Z))
+    check("stars to spend shown", pg.inner_text("#spend") == "6 stars to spend")
+    pg.click(T + " [data-pick]"); pg.click(T + " [data-alloc='r3']"); pg.wait_for_timeout(100)
+    check("allocating a task adds its stars", "3 / 4" in pg.inner_text(T) and pg.locator(T + " [data-claim]").count() == 0 and pg.inner_text("#spend") == "3 stars to spend")
+    pg.click(Z + " [data-pick]")
+    check("allocated task not offered to another reward", pg.locator(Z + " [data-alloc='r3']").count() == 0 and pg.locator(Z + " [data-alloc='r2']").count() == 1)
+    pg.click(Z + " [data-pick]"); pg.click(T + " [data-pick]"); pg.click(T + " [data-alloc='r2']"); pg.wait_for_timeout(100)
+    check("full reward offers Claim and warns about extra stars", pg.locator(T + " [data-claim]").count() == 1 and "1 star over" in pg.inner_text(T))
+    pg.click(T + " [data-unalloc='r2']"); pg.wait_for_timeout(100)
+    check("taking a task off a reward returns its stars", "3 / 4" in pg.inner_text(T) and pg.inner_text("#spend") == "3 stars to spend")
+    pg.click(T + " [data-pick]"); pg.click(T + " [data-alloc='r1']"); pg.wait_for_timeout(100)
+    pg.click(T + " [data-claim]"); pg.wait_for_timeout(200)
+    check("claim unlocks the reward and resets it", "Unlocked" in pg.inner_text(T) and "0 / 4" in pg.inner_text(T) and pg.inner_text("#spend") == "2 stars to spend")
+    check("weekly star count unchanged by spending", pg.inner_text("#wk") == "6")
+    pg.click("#backBtn"); pg.wait_for_timeout(200)
+    check("spent tasks show Spent instead of Undo", pg.locator("[data-undo]").count() == 1 and pg.locator(".tag").count() == 2)
+    pg.reload(); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("claims persist across reload", "Claimed 1 time" in pg.inner_text(T) and pg.inner_text("#spend") == "2 stars to spend")
+    pg.click(Z + " [data-pick]"); pg.click(Z + " [data-alloc='r2']"); pg.click("#backBtn"); pg.wait_for_timeout(200)
+    pg.click("[data-undo]"); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("Undo of an allocated task takes its stars off the reward", "0 / 500" in pg.inner_text(Z))
+    pg.evaluate("localStorage.setItem('blocks:rewards:v1',JSON.stringify({alloc:{r1:'nope','<x>':'zoo'},spent:[1,'ok'],claims:[{r:'zoo',d:'bad',n:1}]}))")
+    pg.reload(); pg.wait_for_timeout(300); pg.click("#starBtn")
+    check("bad rewards data is ignored on load", "0 / 500" in pg.inner_text(Z) and "Claimed" not in pg.inner_text(Z))
+    check("rewards: no page errors", not errs, errs)
+    ctx.close()
     b.close()
 
 print("\nALL PASSED" if not failures else f"\n{len(failures)} FAILED: {failures}")

@@ -79,6 +79,17 @@ h2{font:600 0.9375rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;col
 .lnk{border:0;background:transparent;color:var(--mute);font:inherit;font-size:0.875rem;cursor:pointer;padding:0.25rem 0.5rem;text-decoration:underline}
 .colA,.colB{min-width:0}
 #starsView{max-width:36rem;margin:0 auto}
+.rw{padding:0.75rem 0;border-top:1px solid var(--line)}
+.rw:first-child{border-top:0;padding-top:0}
+.rw .bar{margin:0 0 0.5rem}.rw .bar i{background:var(--gold)}
+.rw .add{margin-top:0.625rem}
+.rw .lnk{padding-left:0;margin-top:0.25rem}
+button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
+.pick{display:grid;gap:0.375rem;margin-top:0.5rem}
+.pick button{display:flex;justify-content:space-between;gap:0.5rem;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:0.625rem;padding:0.5rem 0.75rem;font:inherit;font-size:0.875rem;cursor:pointer;overflow-wrap:anywhere}
+.pick b{flex:none;color:var(--gold)}
+.tag{font-style:normal;font-size:0.875rem;padding:0.25rem 0.5rem}
+.note{margin:0.5rem 0 0}
 @media (min-width:900px) and (orientation:landscape){
   main{max-width:72rem}
   #planner{display:grid;grid-template-columns:minmax(0,1fr) 22rem;column-gap:1.75rem;align-items:start}
@@ -119,6 +130,10 @@ h2{font:600 0.9375rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;col
       <div class="days" id="days"></div>
       <div class="pw"><span class="mute">Earlier weeks</span><div class="chips" id="past"></div></div>
     </section>
+    <section class="stars" aria-label="Rewards">
+      <div class="sh"><div>Rewards</div><span class="mute" id="spend"></span></div>
+      <div id="rewards"></div>
+    </section>
   </div>
 </main>
 <script>
@@ -132,7 +147,15 @@ tasks=arr(KEY);if(!tasks.length)tasks=arr("blocks:v1");
 tasks=tasks.filter(function(t){return t&&typeof t==="object"&&IDRE.test(String(t.id))&&typeof t.title==="string"&&DRE.test(String(t.day))&&[1,2,3,4].indexOf(t.size)>-1}).map(function(t){return{id:String(t.id),title:t.title.slice(0,80),size:t.size,day:t.day,done:t.done===true,hid:t.hid===true}});
 var SK="blocks:stars:v1",stars=arr(SK).filter(function(s){return s&&IDRE.test(String(s.id))&&DRE.test(String(s.d))&&Number.isInteger(s.n)&&s.n>=1&&s.n<=4}).map(function(s){return{id:String(s.id),d:s.d,n:s.n}});
 var gone={};tasks.forEach(function(t){if(t.hid)gone[t.id]=1});tasks=tasks.filter(function(t){return!gone[t.id]});stars=stars.filter(function(s){return!gone[s.id]});
-function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(SK,JSON.stringify(stars))}catch(e){}}
+var REWARDS=[{id:"treat",l:"Treat",c:4},{id:"zoo",l:"Zoo visit",c:500}],RK="blocks:rewards:v1",pick=null,justClaimed=null;
+function rew(id){return REWARDS.filter(function(r){return r.id===id})[0]}
+var rw=(function(){var v=null;try{v=JSON.parse(localStorage.getItem(RK)||"null")}catch(e){}if(!v||typeof v!=="object"||Array.isArray(v))v={};
+  var al=Object.create(null),a=v.alloc&&typeof v.alloc==="object"&&!Array.isArray(v.alloc)?v.alloc:{};
+  Object.keys(a).forEach(function(k){if(IDRE.test(k)&&!gone[k]&&rew(a[k]))al[k]=a[k]});
+  var sp=Array.isArray(v.spent)?v.spent.filter(function(x){return typeof x==="string"&&IDRE.test(x)&&!gone[x]}):[];
+  var cl=Array.isArray(v.claims)?v.claims.filter(function(c){return c&&typeof c==="object"&&rew(c.r)&&DRE.test(String(c.d))&&Number.isInteger(c.n)&&c.n>0&&c.n<1e7}).map(function(c){return{r:c.r,d:c.d,n:c.n}}):[];
+  return{alloc:al,spent:sp,claims:cl}})();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(SK,JSON.stringify(stars));localStorage.setItem(RK,JSON.stringify(rw))}catch(e){}}
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function key(off){var d=new Date();d.setDate(d.getDate()+off);return dk(d)}
@@ -159,6 +182,33 @@ function renderStars(){
   lastTot=tot;
   var ch="";for(var j=1;j<=4;j++){var w=mon(-j);ch+="<span class='chip'>"+w.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" <b>★ "+weekTotal(-j)+"</b></span>"}
   $("past").innerHTML=ch;
+  renderRewards();
+}
+function starOf(id){return stars.filter(function(s){return s.id===id})[0]}
+function spent(id){return rw.spent.indexOf(id)>-1}
+function prune(){Object.keys(rw.alloc).forEach(function(k){if(!starOf(k)||spent(k))delete rw.alloc[k]})}
+function allocTo(r){var n=0,ids=[];Object.keys(rw.alloc).forEach(function(k){if(rw.alloc[k]===r){n+=starOf(k).n;ids.push(k)}});return{n:n,ids:ids}}
+function free(){return stars.filter(function(s){return!rw.alloc[s.id]&&!spent(s.id)&&find(s.id)}).sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0})}
+function pl(n){return n+(n===1?" star":" stars")}
+function fd(k,o){var p=k.split("-");return new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString(undefined,o)}
+function renderRewards(){
+  prune();var fr=free(),h="";
+  $("spend").textContent=pl(fr.reduce(function(s,x){return s+x.n},0))+" to spend";
+  REWARDS.forEach(function(r){
+    var a=allocTo(r.id),full=a.n>=r.c,cl=rw.claims.filter(function(c){return c.r===r.id});
+    h+="<div class='rw' data-reward='"+esc(r.id)+"'><div class='sh'><div>"+esc(r.l)+" <span class='mute'>★ "+r.c+"</span></div><span class='mute'>"+Math.min(a.n,r.c)+" / "+r.c+"</span></div>";
+    h+="<div class='bar'><i style='width:"+Math.min(100,a.n/r.c*100)+"%'></i></div>";
+    if(a.ids.length){h+="<div class='chips'>";a.ids.forEach(function(id){var t=find(id);h+="<button class='chip' data-unalloc='"+esc(id)+"' aria-label='Take "+esc(t.title)+" off "+esc(r.l)+"'>"+esc(t.title)+" <b>★ "+starOf(id).n+"</b> ✕</button>"});h+="</div>"}
+    if(full){h+="<button class='add' type='button' data-claim='"+esc(r.id)+"'>Claim "+esc(r.l)+"</button>";
+      if(a.n>r.c)h+="<p class='mute note'>"+pl(a.n-r.c)+" over. They will be spent too.</p>"}
+    else{h+="<button class='lnk' type='button' data-pick='"+esc(r.id)+"' aria-expanded='"+(pick===r.id)+"'>"+(pick===r.id?"Done":"Add stars from cleared tasks")+"</button>";
+      if(pick===r.id){h+="<div class='pick'>";
+        fr.forEach(function(x){h+="<button type='button' data-alloc='"+esc(x.id)+"' data-r='"+esc(r.id)+"'><span>"+esc(find(x.id).title)+" <span class='mute'>"+esc(fd(x.d,{weekday:"short",day:"numeric",month:"short"}))+"</span></span><b>★ "+x.n+"</b></button>"});
+        if(!fr.length)h+="<p class='mute note'>No cleared tasks with stars to spend yet.</p>";h+="</div>"}}
+    if(justClaimed===r.id)h+="<p class='note'>Unlocked. Enjoy your "+esc(r.l.toLowerCase())+"!</p>";
+    else if(cl.length)h+="<p class='mute note'>Claimed "+cl.length+(cl.length===1?" time":" times")+", last on "+esc(fd(cl[cl.length-1].d,{day:"numeric",month:"short"}))+"</p>";
+    h+="</div>"});
+  $("rewards").innerHTML=h;
 }
 function award(t){stars=stars.filter(function(s){return s.id!==t.id});stars.push({id:t.id,d:key(0),n:t.size})}
 function floatStars(b,n){
@@ -183,7 +233,7 @@ function render(prev){
   open.forEach(function(t){h+="<button class='blk s"+(+t.size)+"' data-id='"+esc(t.id)+"' aria-label='"+esc(t.title)+", hold to clear'><span>"+esc(t.title)+"</span></button>"});
   if(!open.length)h="<div class='empty'>"+(mine.length?"Everything’s cleared. Nice work.":"Nothing planned yet. Add a task and pick its size.")+"</div>";
   $("grid").innerHTML=h;
-  var dh="";if(done.length){dh="<h2>Cleared</h2><ul class='done'>";done.forEach(function(t){dh+="<li><span>"+esc(t.title)+"</span><button class='lnk' data-undo='"+esc(t.id)+"'>Undo</button><button class='lnk' data-del='"+esc(t.id)+"'>Remove</button></li>"});dh+="</ul>"}
+  var dh="";if(done.length){dh="<h2>Cleared</h2><ul class='done'>";done.forEach(function(t){dh+="<li><span>"+esc(t.title)+"</span>"+(spent(t.id)?"<em class='tag'>Spent</em>":"<button class='lnk' data-undo='"+esc(t.id)+"'>Undo</button>")+"<button class='lnk' data-del='"+esc(t.id)+"'>Remove</button></li>"});dh+="</ul>"}
   $("doneWrap").innerHTML=dh;renderStars();
   save();
   if(calm||!$("grid").animate)return;
@@ -226,8 +276,14 @@ $("name").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDe
 $("tTom").onclick=function(){view=1;render()};
 $("tToday").onclick=function(){view=0;render()};
 document.addEventListener("click",function(e){
-  var u=e.target.closest("[data-undo]");if(u){var t=find(u.dataset.undo);if(!t)return;t.done=false;stars=stars.filter(function(s){return s.id!==t.id});fresh=t.id;render(rects());return}
-  var x=e.target.closest("[data-del]");if(x){var q=find(x.dataset.del);if(q){tasks=tasks.filter(function(t){return t.id!==q.id});stars=stars.filter(function(s){return s.id!==q.id});render()}}
+  var u=e.target.closest("[data-undo]");if(u){var t=find(u.dataset.undo);if(!t||spent(t.id))return;t.done=false;stars=stars.filter(function(s){return s.id!==t.id});fresh=t.id;render(rects());return}
+  var x=e.target.closest("[data-del]");if(x){var q=find(x.dataset.del);if(q){tasks=tasks.filter(function(t){return t.id!==q.id});stars=stars.filter(function(s){return s.id!==q.id});rw.spent=rw.spent.filter(function(i){return i!==q.id});render()}return}
+  var pk=e.target.closest("[data-pick]");if(pk){pick=pick===pk.dataset.pick?null:pk.dataset.pick;justClaimed=null;render();return}
+  var al=e.target.closest("[data-alloc]");if(al){var s=starOf(al.dataset.alloc),rr=rew(al.dataset.r);if(s&&rr&&!rw.alloc[s.id]&&!spent(s.id)){rw.alloc[s.id]=rr.id;if(allocTo(rr.id).n>=rr.c)pick=null}justClaimed=null;render();return}
+  var ua=e.target.closest("[data-unalloc]");if(ua){delete rw.alloc[ua.dataset.unalloc];justClaimed=null;render();return}
+  var c=e.target.closest("[data-claim]");if(c){var R=rew(c.dataset.claim);if(!R)return;var A=allocTo(R.id);if(A.n<R.c)return;
+    rw.claims.push({r:R.id,d:key(0),n:A.n});A.ids.forEach(function(id){delete rw.alloc[id];rw.spent.push(id)});justClaimed=R.id;pick=null;audio();ding();render();
+    var nb=document.querySelector("[data-reward='"+R.id+"']");if(nb)nb.scrollIntoView({block:"nearest"})}
 });
 var AC=null;
 function audio(){try{if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C()}if(AC&&AC.state==="suspended")AC.resume()}catch(e){}return AC}
@@ -257,7 +313,7 @@ g.addEventListener("pointermove",function(e){if(!holdB)return;var r=holdB.getBou
 g.addEventListener("contextmenu",function(e){e.preventDefault()});
 g.addEventListener("keydown",function(e){var b=e.target.closest(".blk");if(b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();if(!e.repeat)startHold(b)}});
 g.addEventListener("keyup",stopHold);
-function show(v){stopHold();$("planner").hidden=v;$("starsView").hidden=!v;window.scrollTo(0,0);(v?$("backBtn"):$("starBtn")).focus()}
+function show(v){stopHold();pick=null;justClaimed=null;if(v)render();$("planner").hidden=v;$("starsView").hidden=!v;window.scrollTo(0,0);(v?$("backBtn"):$("starBtn")).focus()}
 $("starBtn").onclick=function(){show(true)};
 $("backBtn").onclick=function(){show(false)};
 var AFF=["Small steps still count.","Just the next block today.","Progress, not perfection.","You’ve done more than you think.","One block at a time.","Rest is part of the plan.","Starting is the hard part.","Future you will be grateful.","Good enough is good.","You can do hard things.","You showed up. That counts.","Be kind to yourself today.","Done beats flawless.","Your effort matters.","Tomorrow-you has a plan."],deck=[],lastA=null;
