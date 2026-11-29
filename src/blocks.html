@@ -84,6 +84,7 @@ h2{font:600 0.9375rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;col
 .rw:first-child{border-top:0;padding-top:0}
 .rw .bar{margin:0 0 0.5rem}.rw .bar i{background:var(--gold)}
 .rw .add{margin-top:0.625rem}
+.bankline{padding-bottom:0.75rem;margin-bottom:0.75rem;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:baseline;gap:0.375rem}.gold{color:var(--gold)}
 .rrow{display:flex;gap:0.375rem;margin-bottom:0.5rem}.rrow input{flex:1;min-width:0}
 #rEmo{flex:none;width:3.5rem;text-align:center}.rrow .add{flex:1;width:auto;margin:0}
 .addr label{margin-bottom:0.5rem}
@@ -155,6 +156,7 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
     </section>
     <section class="stars" aria-label="Rewards">
       <div class="sh"><div>Rewards</div><span class="mute" id="spend"></span></div>
+      <div class="bankline" id="bank"></div>
       <div id="rewards"></div>
       <div class="rw addr" role="group" aria-label="Add your own reward">
         <label for="rName">Add your own reward</label>
@@ -215,8 +217,13 @@ var rw=(function(){var v=null;try{v=JSON.parse(localStorage.getItem(RK)||"null")
     var id=IDRE.test(String(c.id))&&!cids[c.id]?String(c.id):"k"+i+"x"+cl.length;cids[id]=1;
     var ts=Array.isArray(c.tasks)?c.tasks.filter(function(t){return t&&typeof t==="object"&&str(t.t,80)&&Number.isInteger(t.n)&&t.n>=1&&t.n<=99999}).slice(0,5000).map(function(t){return{t:str(t.t,80),n:t.n}}):[];
     cl.push({id:id,r:String(c.r),l:l,e:str(c.e,16)||(R?R.e:"🎁"),c:okCost(c.c)?c.c:(R?R.c:c.n),d:c.d,n:c.n,tasks:ts,shared:c.shared===true,sd:DRE.test(String(c.sd))?c.sd:c.d})});
-  var cr=[],crs=Object.create(null);(Array.isArray(v.credit)?v.credit:[]).forEach(function(c){if(c&&typeof c==="object"&&IDRE.test(String(c.id))&&!crs[c.id]&&Number.isInteger(c.n)&&c.n>=1&&c.n<=99999&&DRE.test(String(c.d))){crs[c.id]=1;cr.push({id:String(c.id),n:c.n,d:c.d,l:str(c.l,40)||"a reward"})}});
-  return{alloc:al,spent:sp,claims:cl,custom:CUSTOM,credit:cr}})();
+  var bank=Number.isInteger(v.bank)&&v.bank>=0&&v.bank<1e7?v.bank:0,ba=Object.create(null),ub=0;
+  (Array.isArray(v.credit)?v.credit:[]).forEach(function(c){if(c&&typeof c==="object"&&Number.isInteger(c.n)&&c.n>=1&&c.n<=99999){bank+=c.n;
+    var k=String(c.id);if(al[k]){ba[al[k]]=(ba[al[k]]||0)+c.n;delete al[k]}}});
+  var b0=v.bankAlloc&&typeof v.bankAlloc==="object"&&!Array.isArray(v.bankAlloc)?v.bankAlloc:{};
+  Object.keys(b0).forEach(function(k){if(rew(k)&&Number.isInteger(b0[k])&&b0[k]>=1)ba[k]=(ba[k]||0)+b0[k]});
+  Object.keys(ba).forEach(function(k){var n=Math.min(ba[k],bank-ub);if(n>0){ba[k]=n;ub+=n}else delete ba[k]});
+  return{alloc:al,spent:sp,claims:cl,custom:CUSTOM,bank:bank,bankAlloc:ba}})();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(SK,JSON.stringify(stars));localStorage.setItem(RK,JSON.stringify(rw))}catch(e){}}
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -240,7 +247,7 @@ function renderStars(){
     var n=stars.reduce(function(s,x){return x.d===k?s+x.n:s},0);tot+=n;
     h+="<div class='dy"+(k===today?" now":"")+(n?" has":"")+"'><span>"+L[i]+"</span><i>★</i><b>"+n+"</b></div>"}
   $("days").innerHTML=h;$("wk").textContent=tot;
-  var bal=stars.reduce(function(s,x){return spent(x.id)?s:s+x.n},0)+rw.credit.reduce(function(s,x){return s+x.n},0);$("wk2").textContent=bal;
+  var bal=stars.reduce(function(s,x){return spent(x.id)?s:s+x.n},0)+rw.bank;$("wk2").textContent=bal;
   var sb=$("starBtn");if(lastTot!==null&&bal>lastTot&&sb.animate&&!calm)sb.animate([{transform:"scale(1)"},{transform:"scale(1.3)"},{transform:"scale(1)"}],{duration:500,delay:450});
   lastTot=bal;
   var ch="";for(var j=1;j<=4;j++){var w=mon(-j);ch+="<span class='chip'>"+w.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" <b>★ "+weekTotal(-j)+"</b></span>"}
@@ -249,27 +256,30 @@ function renderStars(){
 }
 function starOf(id){return stars.filter(function(s){return s.id===id})[0]}
 function spent(id){return rw.spent.indexOf(id)>-1}
-function creditOf(id){return rw.credit.filter(function(c){return c.id===id})[0]}
-function unit(id){var s=starOf(id),t=s&&find(id);if(t)return{id:id,n:s.n,d:s.d,t:t.title};var c=creditOf(id);return c?{id:id,n:c.n,d:c.d,t:"Spare stars from "+c.l,spare:true}:null}
-function prune(){Object.keys(rw.alloc).forEach(function(k){if(!unit(k)||spent(k))delete rw.alloc[k]})}
-function allocTo(r){var n=0,ids=[];Object.keys(rw.alloc).forEach(function(k){if(rw.alloc[k]===r){n+=unit(k).n;ids.push(k)}});return{n:n,ids:ids}}
-function free(){return stars.concat(rw.credit).map(function(s){return unit(s.id)}).filter(function(u){return u&&!rw.alloc[u.id]&&!spent(u.id)}).sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0})}
+function unit(id){var s=starOf(id),t=s&&find(id);return t?{id:id,n:s.n,d:s.d,t:t.title}:null}
+function banked(){return Object.keys(rw.bankAlloc).reduce(function(s,k){return s+rw.bankAlloc[k]},0)}
+function bankFree(){return rw.bank-banked()}
+function prune(){Object.keys(rw.alloc).forEach(function(k){if(!unit(k)||spent(k))delete rw.alloc[k]});Object.keys(rw.bankAlloc).forEach(function(k){if(!rew(k))delete rw.bankAlloc[k]})}
+function allocTo(r){var b=rw.bankAlloc[r]||0,n=b,ids=[];Object.keys(rw.alloc).forEach(function(k){if(rw.alloc[k]===r){n+=unit(k).n;ids.push(k)}});return{n:n,ids:ids,bank:b}}
+function free(){return stars.map(function(s){return unit(s.id)}).filter(function(u){return u&&!rw.alloc[u.id]&&!spent(u.id)}).sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0})}
 function pl(n){return n+(n===1?" star":" stars")}
 function fd(k,o){var p=k.split("-");return new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString(undefined,o)}
 function renderRewards(){
   prune();var fr=free(),h="";
-  $("spend").textContent=pl(fr.reduce(function(s,x){return s+x.n},0))+" to spend";
+  var bf=bankFree();$("spend").textContent=pl(fr.reduce(function(s,x){return s+x.n},0)+bf)+" to spend";
+  $("bank").innerHTML="<span class='emo' aria-hidden='true'>🏦</span> Star bank <b class='gold'>★ "+rw.bank+"</b> <span class='mute'>"+(rw.bank?(banked()?banked()+" in use. ":"")+"Spare stars from unlocks.":"Spare stars from unlocks land here.")+"</span>";
   allR().forEach(function(r){
     var a=allocTo(r.id),full=a.n>=r.c,cl=rw.claims.filter(function(c){return c.r===r.id});
     h+="<div class='rw' data-reward='"+esc(r.id)+"'><div class='sh'><div><span class='emo' aria-hidden='true'>"+esc(r.e)+"</span> "+esc(r.l)+" <span class='mute'>★ "+r.c+"</span></div><span class='mute'>"+Math.min(a.n,r.c)+" / "+r.c+"</span></div>";
     h+="<div class='bar'><i style='width:"+Math.min(100,a.n/r.c*100)+"%'></i></div>";
-    if(a.ids.length){h+="<div class='chips'>";a.ids.forEach(function(id){var t=unit(id);h+="<button class='chip' data-unalloc='"+esc(id)+"' aria-label='Take "+esc(t.t)+" off "+esc(r.l)+"'>"+esc(t.t)+" <b>★ "+t.n+"</b> ✕</button>"});h+="</div>"}
+    if(a.ids.length||a.bank){h+="<div class='chips'>";if(a.bank)h+="<button class='chip' data-unbank='"+esc(r.id)+"' aria-label='Put "+pl(a.bank)+" back in the star bank'>🏦 Star bank <b>★ "+a.bank+"</b> ✕</button>";a.ids.forEach(function(id){var t=unit(id);h+="<button class='chip' data-unalloc='"+esc(id)+"' aria-label='Take "+esc(t.t)+" off "+esc(r.l)+"'>"+esc(t.t)+" <b>★ "+t.n+"</b> ✕</button>"});h+="</div>"}
     if(full){h+="<button class='add' type='button' data-claim='"+esc(r.id)+"'>Unlock "+esc(r.l)+"</button>";
-      if(a.n>r.c)h+="<p class='mute note'>"+pl(a.n-r.c)+" over. They’ll go back into your balance.</p>"}
+      if(a.n>r.c)h+="<p class='mute note'>"+pl(a.n-r.c)+" over. They’ll go into your star bank.</p>"}
     else{h+="<button class='lnk' type='button' data-pick='"+esc(r.id)+"' aria-expanded='"+(pick===r.id)+"'>"+(pick===r.id?"Done":"Add stars from cleared tasks")+"</button>";
       if(pick===r.id){h+="<div class='pick'>";
+        if(bf>0){var take=Math.min(bf,r.c-a.n);h+="<button type='button' data-bank='"+esc(r.id)+"'><span>🏦 Star bank <span class='mute'>"+pl(bf)+" saved</span></span><b>★ "+take+"</b></button>"}
         fr.forEach(function(x){h+="<button type='button' data-alloc='"+esc(x.id)+"' data-r='"+esc(r.id)+"'><span>"+esc(x.t)+" <span class='mute'>"+esc(fd(x.d,{weekday:"short",day:"numeric",month:"short"}))+"</span></span><b>★ "+x.n+"</b></button>"});
-        if(!fr.length)h+="<p class='mute note'>No cleared tasks or spare stars to spend yet.</p>";h+="</div>"}}
+        if(!fr.length&&bf<1)h+="<p class='mute note'>No cleared tasks or banked stars to spend yet.</p>";h+="</div>"}}
     if(r.custom)h+="<button class='lnk' type='button' data-rmr='"+esc(r.id)+"'>"+(rmArm===r.id?"Tap again to remove "+esc(r.l):"Remove reward")+"</button>";
     if(justClaimed===r.id)h+="<p class='note'>Unlocked. Enjoy your "+esc(r.l.toLowerCase())+"! "+esc(r.e)+" <button class='lnk' type='button' data-voucher='"+esc(lastClaim)+"'>Open voucher</button></p>";
     else if(cl.length)h+="<p class='mute note'>Unlocked "+cl.length+(cl.length===1?" time":" times")+", last on "+esc(fd(cl[cl.length-1].d,{day:"numeric",month:"short"}))+"</p>";
@@ -407,18 +417,20 @@ document.addEventListener("click",function(e){
   var rm=e.target.closest("[data-rmr]");
   if(rm){var id=rm.dataset.rmr;if(rmArm!==id){rmArm=id;render();return}
     var i=CUSTOM.map(function(r){return r.id}).indexOf(id);if(i>-1)CUSTOM.splice(i,1);
-    Object.keys(rw.alloc).forEach(function(k){if(rw.alloc[k]===id)delete rw.alloc[k]});rmArm=null;if(pick===id)pick=null;if(justClaimed===id)justClaimed=null;render();return}
+    Object.keys(rw.alloc).forEach(function(k){if(rw.alloc[k]===id)delete rw.alloc[k]});delete rw.bankAlloc[id];rmArm=null;if(pick===id)pick=null;if(justClaimed===id)justClaimed=null;render();return}
   if(rmArm){rmArm=null;renderRewards()}
   var u=e.target.closest("[data-undo]");if(u){var t=find(u.dataset.undo);if(!t||spent(t.id))return;t.done=false;stars=stars.filter(function(s){return s.id!==t.id});fresh=t.id;render(rects());return}
   var x=e.target.closest("[data-del]");if(x){var q=find(x.dataset.del);if(q){tasks=tasks.filter(function(t){return t.id!==q.id});stars=stars.filter(function(s){return s.id!==q.id});rw.spent=rw.spent.filter(function(i){return i!==q.id});render()}return}
   var pk=e.target.closest("[data-pick]");if(pk){pick=pick===pk.dataset.pick?null:pk.dataset.pick;justClaimed=null;render();return}
   var al=e.target.closest("[data-alloc]");if(al){var s=unit(al.dataset.alloc),rr=rew(al.dataset.r);if(s&&rr&&!rw.alloc[s.id]&&!spent(s.id)){rw.alloc[s.id]=rr.id;if(allocTo(rr.id).n>=rr.c)pick=null}justClaimed=null;render();return}
+  var bk=e.target.closest("[data-bank]");if(bk){var RB=rew(bk.dataset.bank);if(RB){var need=RB.c-allocTo(RB.id).n,tk=Math.min(bankFree(),need);if(tk>0){rw.bankAlloc[RB.id]=(rw.bankAlloc[RB.id]||0)+tk;if(allocTo(RB.id).n>=RB.c)pick=null}}justClaimed=null;render();return}
+  var ub=e.target.closest("[data-unbank]");if(ub){delete rw.bankAlloc[ub.dataset.unbank];justClaimed=null;render();return}
   var ua=e.target.closest("[data-unalloc]");if(ua){delete rw.alloc[ua.dataset.unalloc];justClaimed=null;render();return}
   var c=e.target.closest("[data-claim]");if(c){var R=rew(c.dataset.claim);if(!R)return;var A=allocTo(R.id);if(A.n<R.c)return;
     lastClaim=uid();while(rw.claims.some(function(k){return k.id===lastClaim}))lastClaim=uid();
-    rw.claims.push({id:lastClaim,r:R.id,l:R.l,e:R.e,c:R.c,d:key(0),n:A.n,tasks:A.ids.map(function(id){var u=unit(id);return{t:u.t,n:u.n}})});
-    A.ids.forEach(function(id){delete rw.alloc[id];if(creditOf(id))rw.credit=rw.credit.filter(function(c){return c.id!==id});else rw.spent.push(id)});
-    if(A.n>R.c){var xid;do{xid="x"+uid()}while(creditOf(xid));rw.credit.push({id:xid,n:A.n-R.c,d:key(0),l:R.l})}justClaimed=R.id;pick=null;audio();ding();render();
+    rw.claims.push({id:lastClaim,r:R.id,l:R.l,e:R.e,c:R.c,d:key(0),n:A.n,tasks:(A.bank?[{t:"Star bank",n:A.bank}]:[]).concat(A.ids.map(function(id){var u=unit(id);return{t:u.t,n:u.n}}))});
+    A.ids.forEach(function(id){delete rw.alloc[id];rw.spent.push(id)});
+    rw.bank-=A.bank;delete rw.bankAlloc[R.id];if(A.n>R.c)rw.bank+=A.n-R.c;justClaimed=R.id;pick=null;audio();ding();render();
     var nb=document.querySelector("[data-reward='"+R.id+"']");if(nb)nb.scrollIntoView({block:"nearest"})}
 });
 var AC=null;

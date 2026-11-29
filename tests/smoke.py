@@ -251,31 +251,44 @@ with sync_playwright() as p:
     check("old voucher also saves as a JPG", dl.value.suggested_filename == "voucher-treat-2026-11-01.jpg")
     ctx.close()
 
-    # 11. spare stars from an unlock go back into the balance
+    # 11. spare stars go into the star bank
     seed_t = [{"id": "s3", "title": "Three", "size": 3, "day": "2026-12-02", "done": True},
               {"id": "s2", "title": "Two", "size": 2, "day": "2026-12-02", "done": True},
-              {"id": "s4", "title": "Four", "size": 4, "day": "2026-12-02", "done": True}]
+              {"id": "s4", "title": "Four", "size": 4, "day": "2026-12-02", "done": True},
+              {"id": "s1", "title": "One", "size": 1, "day": "2026-12-02", "done": True}]
     seed_s = [{"id": t["id"], "d": "2026-12-02", "n": t["size"]} for t in seed_t]
     ctx = b.new_context(timezone_id="UTC", viewport={"width": 400, "height": 900})
     ctx.clock.install(time=dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc))
     seed_storage(ctx, {"blocks:v2": json.dumps(seed_t), "blocks:stars:v1": json.dumps(seed_s)})
     pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.goto(LOCKED); pg.wait_for_timeout(300)
-    pg.click("#starBtn"); T = "[data-reward='treat']"
+    pg.click("#starBtn"); T = "[data-reward='treat']"; Z = "[data-reward='zoo']"
+    check("star bank starts empty", "Star bank ★ 0" in " ".join(pg.inner_text("#bank").split()))
     pg.click(T + " [data-pick]"); pg.click("[data-alloc='s3']"); pg.click("[data-alloc='s2']"); pg.wait_for_timeout(100)
-    check("overflow note says spare stars return", "1 star over" in pg.inner_text(T) and "back into your balance" in pg.inner_text(T))
+    check("overflow note says spare stars go to the bank", "1 star over" in pg.inner_text(T) and "star bank" in pg.inner_text(T))
     pg.click(T + " [data-claim]"); pg.wait_for_timeout(200)
-    check("spare star returns to the balance", pg.inner_text("#spend") == "5 stars to spend" and pg.inner_text("#wk2") == "5")
-    pg.click(T + " [data-pick]")
-    spare = pg.locator(T + " .pick button", has_text="Spare stars from Treat")
-    check("spare stars can be allocated like a task", spare.count() == 1 and "★ 1" in spare.inner_text())
-    spare.click(); pg.click("[data-alloc='s4']"); pg.wait_for_timeout(100); pg.click(T + " [data-claim]"); pg.wait_for_timeout(200)
-    check("spare stars are spent and the new overflow returns", pg.inner_text("#spend") == "1 star to spend" and pg.inner_text("#wk2") == "1")
+    check("spare star goes into the star bank", "Star bank ★ 1" in " ".join(pg.inner_text("#bank").split()) and pg.inner_text("#wk2") == "6" and pg.inner_text("#spend") == "6 stars to spend")
+    check("no per-reward spare items", "Spare stars from Treat" not in pg.inner_text("#starsView"))
+    pg.click(T + " [data-pick]"); pg.click(T + " [data-bank]"); pg.click("[data-alloc='s1']"); pg.wait_for_timeout(100)
+    check("bank stars allocate like a task", "2 / 4" in pg.inner_text(T) and "Star bank ★ 1" in pg.inner_text(T + " .chips") and pg.locator(T + " [data-bank]").count() == 0)
+    pg.click(T + " [data-unbank]"); pg.wait_for_timeout(100)
+    check("bank stars can be put back", "1 / 4" in pg.inner_text(T) and pg.locator(T + " [data-bank]").count() == 1)
+    pg.click(T + " [data-bank]"); pg.click("[data-alloc='s4']"); pg.wait_for_timeout(100); pg.click(T + " [data-claim]"); pg.wait_for_timeout(200)
+    check("bank is drawn down and the new overflow banked", "Star bank ★ 2" in " ".join(pg.inner_text("#bank").split()) and pg.inner_text("#wk2") == "2")
+    pg.click(Z + " [data-pick]")
+    check("bank only offers what a reward still needs", "★ 2" in pg.inner_text(Z + " [data-bank]"))
+    pg.click(Z + " [data-pick]")
     pg.click("#vList button:first-child"); pg.wait_for_timeout(200)
-    check("voucher lists spare stars used", "Spare stars from Treat" in pg.inner_text("#vTasks") and "Four" in pg.inner_text("#vTasks"))
+    check("voucher lists star bank stars used", "Star bank" in pg.inner_text("#vTasks") and "Four" in pg.inner_text("#vTasks"))
     pg.click("#vClose"); pg.reload(); pg.wait_for_timeout(300)
-    check("spare balance persists", pg.inner_text("#wk2") == "1")
-    check("weekly count still shows stars earned", pg.inner_text("#wk") == "9")
-    check("spare stars: no page errors", not errs, errs)
+    check("star bank persists", pg.inner_text("#wk2") == "2")
+    pg.click("#starBtn")
+    check("weekly count still shows stars earned", pg.inner_text("#wk") == "10")
+    check("star bank: no page errors", not errs, errs)
+    ctx.close()
+    ctx = b.new_context(viewport={"width": 400, "height": 900})
+    seed_storage(ctx, {"blocks:rewards:v1": json.dumps({"credit": [{"id": "xa", "n": 2, "d": "2026-11-01", "l": "Treat"}, {"id": "xb", "n": 1, "d": "2026-11-02", "l": "Treat"}], "alloc": {"xa": "zoo"}})})
+    pg = ctx.new_page(); pg.goto(LOCKED); pg.click("#starBtn")
+    check("old spare-star items move into the bank", "Star bank ★ 3" in " ".join(pg.inner_text("#bank").split()) and "Star bank ★ 2" in pg.inner_text("[data-reward='zoo'] .chips") and pg.inner_text("#wk2") == "3")
     ctx.close()
 
     # 12. duplicate task check
