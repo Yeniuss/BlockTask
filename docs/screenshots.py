@@ -50,7 +50,7 @@ with sync_playwright() as p:
     ctx, pg = page(b, "dark", **phone); pg.screenshot(path=OUT / "today-dark.png"); ctx.close()
 
     ctx, pg = page(b, **phone)
-    pg.click("#starBtn"); pg.click("[data-reward='craft'] [data-pick]"); pg.wait_for_timeout(200)
+    pg.click("#starBtn"); pg.click("[data-tier-btn='small']"); pg.click("[data-reward='craft'] [data-pick]"); pg.wait_for_timeout(200)
     pg.evaluate("window.scrollTo(0, 0)"); pg.wait_for_timeout(100); pg.screenshot(path=OUT / "stars.png")
     pg.click("[data-reward='craft'] [data-pick]"); pg.click("#vList button"); pg.wait_for_timeout(300)
     pg.screenshot(path=OUT / "voucher.png"); ctx.close()
