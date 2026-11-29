@@ -143,6 +143,7 @@ with sync_playwright() as p:
     pg.click("#starBtn"); pg.wait_for_timeout(200)
     T, Z = "[data-reward='treat']", "[data-reward='zoo']"
     check("rewards list Treat (4) and Zoo visit (500)", "Treat" in pg.inner_text(T) and "0 / 4" in pg.inner_text(T) and "Zoo visit" in pg.inner_text(Z) and "0 / 500" in pg.inner_text(Z))
+    check("rewards show emojis", "🍦" in pg.inner_text(T) and "🦁" in pg.inner_text(Z))
     check("stars to spend shown", pg.inner_text("#spend") == "6 stars to spend")
     pg.click(T + " [data-pick]"); pg.click(T + " [data-alloc='r3']"); pg.wait_for_timeout(100)
     check("allocating a task adds its stars", "3 / 4" in pg.inner_text(T) and pg.locator(T + " [data-claim]").count() == 0 and pg.inner_text("#spend") == "3 stars to spend")

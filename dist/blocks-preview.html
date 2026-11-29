@@ -83,6 +83,7 @@ h2{font:600 0.9375rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;col
 .rw:first-child{border-top:0;padding-top:0}
 .rw .bar{margin:0 0 0.5rem}.rw .bar i{background:var(--gold)}
 .rw .add{margin-top:0.625rem}
+.emo{font-size:1.25rem;line-height:1;vertical-align:-0.125rem}
 .rw .lnk{padding-left:0;margin-top:0.25rem}
 button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
 .pick{display:grid;gap:0.375rem;margin-top:0.5rem}
@@ -147,7 +148,7 @@ tasks=arr(KEY);if(!tasks.length)tasks=arr("blocks:v1");
 tasks=tasks.filter(function(t){return t&&typeof t==="object"&&IDRE.test(String(t.id))&&typeof t.title==="string"&&DRE.test(String(t.day))&&[1,2,3,4].indexOf(t.size)>-1}).map(function(t){return{id:String(t.id),title:t.title.slice(0,80),size:t.size,day:t.day,done:t.done===true,hid:t.hid===true}});
 var SK="blocks:stars:v1",stars=arr(SK).filter(function(s){return s&&IDRE.test(String(s.id))&&DRE.test(String(s.d))&&Number.isInteger(s.n)&&s.n>=1&&s.n<=4}).map(function(s){return{id:String(s.id),d:s.d,n:s.n}});
 var gone={};tasks.forEach(function(t){if(t.hid)gone[t.id]=1});tasks=tasks.filter(function(t){return!gone[t.id]});stars=stars.filter(function(s){return!gone[s.id]});
-var REWARDS=[{id:"treat",l:"Treat",c:4},{id:"zoo",l:"Zoo visit",c:500}],RK="blocks:rewards:v1",pick=null,justClaimed=null;
+var REWARDS=[{id:"treat",l:"Treat",e:"🍦",c:4},{id:"zoo",l:"Zoo visit",e:"🦁",c:500}],RK="blocks:rewards:v1",pick=null,justClaimed=null;
 function rew(id){return REWARDS.filter(function(r){return r.id===id})[0]}
 var rw=(function(){var v=null;try{v=JSON.parse(localStorage.getItem(RK)||"null")}catch(e){}if(!v||typeof v!=="object"||Array.isArray(v))v={};
   var al=Object.create(null),a=v.alloc&&typeof v.alloc==="object"&&!Array.isArray(v.alloc)?v.alloc:{};
@@ -196,7 +197,7 @@ function renderRewards(){
   $("spend").textContent=pl(fr.reduce(function(s,x){return s+x.n},0))+" to spend";
   REWARDS.forEach(function(r){
     var a=allocTo(r.id),full=a.n>=r.c,cl=rw.claims.filter(function(c){return c.r===r.id});
-    h+="<div class='rw' data-reward='"+esc(r.id)+"'><div class='sh'><div>"+esc(r.l)+" <span class='mute'>★ "+r.c+"</span></div><span class='mute'>"+Math.min(a.n,r.c)+" / "+r.c+"</span></div>";
+    h+="<div class='rw' data-reward='"+esc(r.id)+"'><div class='sh'><div><span class='emo' aria-hidden='true'>"+esc(r.e)+"</span> "+esc(r.l)+" <span class='mute'>★ "+r.c+"</span></div><span class='mute'>"+Math.min(a.n,r.c)+" / "+r.c+"</span></div>";
     h+="<div class='bar'><i style='width:"+Math.min(100,a.n/r.c*100)+"%'></i></div>";
     if(a.ids.length){h+="<div class='chips'>";a.ids.forEach(function(id){var t=find(id);h+="<button class='chip' data-unalloc='"+esc(id)+"' aria-label='Take "+esc(t.title)+" off "+esc(r.l)+"'>"+esc(t.title)+" <b>★ "+starOf(id).n+"</b> ✕</button>"});h+="</div>"}
     if(full){h+="<button class='add' type='button' data-claim='"+esc(r.id)+"'>Claim "+esc(r.l)+"</button>";
@@ -205,7 +206,7 @@ function renderRewards(){
       if(pick===r.id){h+="<div class='pick'>";
         fr.forEach(function(x){h+="<button type='button' data-alloc='"+esc(x.id)+"' data-r='"+esc(r.id)+"'><span>"+esc(find(x.id).title)+" <span class='mute'>"+esc(fd(x.d,{weekday:"short",day:"numeric",month:"short"}))+"</span></span><b>★ "+x.n+"</b></button>"});
         if(!fr.length)h+="<p class='mute note'>No cleared tasks with stars to spend yet.</p>";h+="</div>"}}
-    if(justClaimed===r.id)h+="<p class='note'>Unlocked. Enjoy your "+esc(r.l.toLowerCase())+"!</p>";
+    if(justClaimed===r.id)h+="<p class='note'>Unlocked. Enjoy your "+esc(r.l.toLowerCase())+"! "+esc(r.e)+"</p>";
     else if(cl.length)h+="<p class='mute note'>Claimed "+cl.length+(cl.length===1?" time":" times")+", last on "+esc(fd(cl[cl.length-1].d,{day:"numeric",month:"short"}))+"</p>";
     h+="</div>"});
   $("rewards").innerHTML=h;
