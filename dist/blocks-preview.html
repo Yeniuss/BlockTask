@@ -28,7 +28,8 @@ h1{font:800 2.125rem/1.05 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;m
 .grid{--g:.5rem;--cols:4;--cell:calc((100cqw - (var(--cols) - 1) * var(--g)) / var(--cols));display:grid;grid-template-columns:repeat(var(--cols),1fr);grid-auto-rows:var(--cell);grid-auto-flow:dense;gap:var(--g);min-height:calc(var(--cell) * 2 + var(--g))}
 .blk{border:0;border-radius:0.75rem;padding:0.5rem;text-align:left;font:inherit;font-size:0.875rem;font-weight:600;line-height:1.2;color:var(--onl);cursor:pointer;overflow:hidden;position:relative;
 display:flex;align-items:flex-start;box-shadow:inset 0 -0.375rem 0 rgba(0,0,0,.14),inset 0 0 0 2px rgba(255,255,255,.28)}
-.blk span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;overflow-wrap:anywhere;width:100%}
+.blk span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;overflow-wrap:break-word;width:100%}
+.blk span.measure{overflow-wrap:normal;word-break:normal}
 .s1{background:var(--s1);grid-column:span 1}
 .s2{background:var(--s2);grid-column:span 2}
 .s3{background:var(--s3);grid-column:span 3}
@@ -149,7 +150,7 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
   <div id="starsView" hidden>
     <div class="top"><div><h1>Gold stars</h1><p class="date">Weeks start on Monday</p></div><button class="starbtn" id="backBtn" aria-label="Back to tasks">Tasks</button></div>
     <section class="stars" aria-label="Gold stars this week">
-      <div class="sh"><div><span class="big">★</span> <b id="wk">0</b> <span class="mute">gold stars this week</span></div><span class="mute">1 star per block</span></div>
+      <div class="sh"><div><span class="big">★</span> <b id="wk">0</b> <span class="mute" id="wkL">gold stars this week</span></div><span class="mute">1 star per block</span></div>
       <div class="days" id="days"></div>
       <div class="pw"><span class="mute">Earlier weeks</span><div class="chips" id="past"></div></div>
     </section>
@@ -245,7 +246,7 @@ function renderStars(){
   for(var i=0;i<7;i++){var d=new Date(m);d.setDate(m.getDate()+i);var k=dk(d);
     var n=stars.reduce(function(s,x){return x.d===k?s+x.n:s},0);tot+=n;
     h+="<div class='dy"+(k===today?" now":"")+(n?" has":"")+"'><span>"+L[i]+"</span><i>★</i><b>"+n+"</b></div>"}
-  $("days").innerHTML=h;$("wk").textContent=tot;
+  $("days").innerHTML=h;$("wk").textContent=tot;$("wkL").textContent=(tot===1?"gold star":"gold stars")+" this week";
   var bal=stars.reduce(function(s,x){return spent(x.id)?s:s+x.n},0)+rw.bank;$("wk2").textContent=bal;
   var sb=$("starBtn");if(lastTot!==null&&bal>lastTot&&sb.animate&&!calm)sb.animate([{transform:"scale(1)"},{transform:"scale(1.3)"},{transform:"scale(1)"}],{duration:500,delay:450});
   lastTot=bal;
@@ -261,7 +262,8 @@ function bankFree(){return rw.bank-banked()}
 function prune(){Object.keys(rw.alloc).forEach(function(k){if(!unit(k)||spent(k))delete rw.alloc[k]});Object.keys(rw.bankAlloc).forEach(function(k){if(!rew(k))delete rw.bankAlloc[k]})}
 function allocTo(r){var b=rw.bankAlloc[r]||0,n=b,ids=[];Object.keys(rw.alloc).forEach(function(k){if(rw.alloc[k]===r){n+=unit(k).n;ids.push(k)}});return{n:n,ids:ids,bank:b}}
 function free(){return stars.map(function(s){return unit(s.id)}).filter(function(u){return u&&!rw.alloc[u.id]&&!spent(u.id)}).sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0})}
-function pl(n){return n+(n===1?" star":" stars")}
+function plw(n,w){return n+" "+w+(n===1?"":"s")}
+function pl(n){return plw(n,"star")}
 function fd(k,o){var p=k.split("-");return new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString(undefined,o)}
 function renderRewards(){
   prune();var fr=free(),h="";
@@ -281,7 +283,7 @@ function renderRewards(){
         if(!fr.length&&bf<1)h+="<p class='mute note'>No cleared tasks or banked stars to spend yet.</p>";h+="</div>"}}
     if(r.custom)h+="<button class='lnk' type='button' data-rmr='"+esc(r.id)+"'>"+(rmArm===r.id?"Tap again to remove "+esc(r.l):"Remove reward")+"</button>";
     if(justClaimed===r.id)h+="<p class='note'>Unlocked. Enjoy your "+esc(r.l.toLowerCase())+"! "+esc(r.e)+" <button class='lnk' type='button' data-voucher='"+esc(lastClaim)+"'>Open voucher</button></p>";
-    else if(cl.length)h+="<p class='mute note'>Unlocked "+cl.length+(cl.length===1?" time":" times")+", last on "+esc(fd(cl[cl.length-1].d,{day:"numeric",month:"short"}))+"</p>";
+    else if(cl.length)h+="<p class='mute note'>Unlocked "+plw(cl.length,"time")+", last on "+esc(fd(cl[cl.length-1].d,{day:"numeric",month:"short"}))+"</p>";
     h+="</div>"});
   $("rewards").innerHTML=h;
   var v="";rw.claims.slice().reverse().forEach(function(c){v+="<button type='button' data-voucher='"+esc(c.id)+"'><span>"+esc(c.e)+" "+esc(c.l)+" <span class='mute'>"+esc(fd(c.d,{day:"numeric",month:"short",year:"numeric"}))+(c.shared?" · Claimed":"")+"</span></span><b>★ "+c.c+"</b></button>"});
@@ -297,18 +299,18 @@ function vImage(c){try{
   x.textAlign="center";x.fillStyle=col("--gold");x.font="700 34px "+F;x.fillText("REWARD VOUCHER",W/2,128);
   x.font="140px "+F;x.fillText(c.e,W/2,290);
   x.fillStyle=col("--ink");x.font="800 72px "+F;x.fillText(fit(x,c.l,W-2*P),W/2,395);
-  x.fillStyle=col("--gold");x.font="800 50px "+F;x.fillText("★ "+c.c+(c.c===1?" star":" stars"),W/2,465);
+  x.fillStyle=col("--gold");x.font="800 50px "+F;x.fillText("★ "+pl(c.c),W/2,465);
   x.fillStyle=col("--mute");x.font="34px "+F;x.fillText("Unlocked "+fd(c.d,{day:"numeric",month:"long",year:"numeric"}),W/2,522);
   x.textAlign="left";x.fillStyle=col("--ink");x.font="600 38px "+F;x.fillText("Earned by",P,610);
   var y=610;x.font="34px "+F;
   list.forEach(function(t){y+=64;x.textAlign="left";x.fillStyle=col("--ink");x.fillText(fit(x,t.t,W-2*P-130),P,y);x.textAlign="right";x.fillStyle=col("--gold");x.fillText("★ "+t.n,W-P,y)});
   x.textAlign="left";x.fillStyle=col("--mute");
-  if(more){y+=64;x.fillText("+ "+more+" more "+(more===1?"task":"tasks"),P,y)}
+  if(more){y+=64;x.fillText("+ "+plw(more,"more task"),P,y)}
   if(!c.tasks.length){y+=64;x.fillText("Task list not recorded",P,y)}
   return cv}catch(e){return null}}
 function vMsg(t){$("vMsg").textContent=t}
 function openV(id,from){var c=rw.claims.filter(function(k){return k.id===id})[0];if(!c)return;vCur=c;vFrom=from||null;
-  $("vEmo").textContent=c.e;$("vTitle").textContent=c.l;$("vStars").textContent="★ "+c.c+(c.c===1?" star":" stars");
+  $("vEmo").textContent=c.e;$("vTitle").textContent=c.l;$("vStars").textContent="★ "+pl(c.c);
   $("vDate").textContent="Unlocked "+fd(c.d,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   var h="";c.tasks.forEach(function(t){h+="<li><span>"+esc(t.t)+"</span><b>★ "+t.n+"</b></li>"});
   $("vTasks").innerHTML=h||"<li><span class='mute'>Task list not recorded</span></li>";vMsg("");
@@ -346,6 +348,16 @@ function floatStars(b,n){
 }
 function rects(){var m={};[].forEach.call($("grid").querySelectorAll(".blk"),function(b){m[b.dataset.id]=b.getBoundingClientRect()});return m}
 
+function widest(s){var t=s.firstChild,w=0,m,re=/\S+/g,rg=document.createRange();if(!t||t.nodeType!==3)return 0;
+  while((m=re.exec(t.data))){rg.setStart(t,m.index);rg.setEnd(t,m.index+m[0].length);var rs=rg.getClientRects(),x=0;for(var i=0;i<rs.length;i++)x+=rs[i].width;if(x>w)w=x}return w}
+function fitBlocks(){
+  var min=parseFloat(getComputedStyle(document.documentElement).fontSize)*0.6875;
+  [].forEach.call($("grid").querySelectorAll(".blk span"),function(s){
+    s.style.fontSize="";if(!s.clientWidth)return;s.classList.add("measure");
+    var f=parseFloat(getComputedStyle(s).fontSize);
+    while(widest(s)>s.getBoundingClientRect().width+0.01&&f>min){f=Math.max(min,f-1);s.style.fontSize=f+"px"}
+    s.classList.remove("measure")})}
+var fitT=null;window.addEventListener("resize",function(){clearTimeout(fitT);fitT=setTimeout(fitBlocks,150)});
 function render(prev){
   var k=key(view),d=new Date();d.setDate(d.getDate()+view);
   $("title").textContent=view?"Tomorrow":"Today";
@@ -353,13 +365,13 @@ function render(prev){
   $("tTom").setAttribute("aria-pressed",String(view===1));$("tToday").setAttribute("aria-pressed",String(view===0));
   var mine=tasks.filter(function(t){return t.day===k}),open=mine.filter(function(t){return!t.done}),done=mine.filter(function(t){return t.done});
   var tot=0,cl=0;mine.forEach(function(t){tot+=t.size;if(t.done)cl+=t.size});
-  $("count").textContent=cl+" of "+tot+" blocks cleared";
+  $("count").textContent=cl+" of "+plw(tot,"block")+" cleared";
   $("left").textContent=tot&&cl===tot?"All clear":(tot-cl)+" left";
   $("fill").style.width=(tot?cl/tot*100:0)+"%";
   var h="";
   open.forEach(function(t){h+="<button class='blk s"+(+t.size)+"' data-id='"+esc(t.id)+"' aria-label='"+esc(t.title)+", hold to clear'><span>"+esc(t.title)+"</span></button>"});
   if(!open.length)h="<div class='empty'>"+(mine.length?"Everything’s cleared. Nice work.":"Nothing planned yet. Add a task and pick its size.")+"</div>";
-  $("grid").innerHTML=h;
+  $("grid").innerHTML=h;fitBlocks();
   var dh="";if(done.length){dh="<h2>Cleared</h2><ul class='done'>";done.forEach(function(t){dh+="<li><span>"+esc(t.title)+"</span>"+(spent(t.id)?"<em class='tag'>Spent</em>":"<button class='lnk' data-undo='"+esc(t.id)+"'>Undo</button>")+"<button class='lnk' data-del='"+esc(t.id)+"'>Remove</button></li>"});dh+="</ul>"}
   $("doneWrap").innerHTML=dh;renderStars();
   save();
@@ -460,7 +472,7 @@ g.addEventListener("pointermove",function(e){if(!holdB)return;var r=holdB.getBou
 g.addEventListener("contextmenu",function(e){e.preventDefault()});
 g.addEventListener("keydown",function(e){var b=e.target.closest(".blk");if(b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();if(!e.repeat)startHold(b)}});
 g.addEventListener("keyup",stopHold);
-function show(v){stopHold();closeV();pick=null;justClaimed=null;rmArm=null;if(v)render();$("planner").hidden=v;$("starsView").hidden=!v;window.scrollTo(0,0);(v?$("backBtn"):$("starBtn")).focus()}
+function show(v){stopHold();closeV();pick=null;justClaimed=null;rmArm=null;if(v)render();$("planner").hidden=v;$("starsView").hidden=!v;if(!v)fitBlocks();window.scrollTo(0,0);(v?$("backBtn"):$("starBtn")).focus()}
 $("starBtn").onclick=function(){show(true)};
 $("backBtn").onclick=function(){show(false)};
 var AFF=["Small steps still count.","Just the next block today.","Progress, not perfection.","You’ve done more than you think.","One block at a time.","Rest is part of the plan.","Starting is the hard part.","Future you will be grateful.","Good enough is good.","You can do hard things.","You showed up. That counts.","Be kind to yourself today.","Done beats flawless.","Your effort matters.","Tomorrow-you has a plan."],deck=[],lastA=null;

@@ -4,7 +4,7 @@
 Needs Playwright for Python (pip install playwright && playwright install chromium).
 If a Chromium for Playwright is already installed (e.g. a cloud session), skip
 `playwright install` and pip-install the Playwright version that matches it instead."""
-import html, json, pathlib, sys, datetime as dt
+import html, json, pathlib, re, sys, datetime as dt
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -16,6 +16,14 @@ def check(name, ok, detail=""):
 
 def add(pg, title, size=1):
     pg.fill("#name", title); pg.click(f".sizes button:nth-child({size})"); pg.click("#addBtn"); pg.wait_for_timeout(350)
+SPLIT_JS = """() => [...document.querySelectorAll('.blk span')].filter(s => {
+  const t = s.firstChild, re = /\\S+/g; let m;
+  while ((m = re.exec(t.data))) { const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length);
+    if (new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size > 1) return true }
+  return false }).map(s => s.textContent)"""
+BAD_PLURAL = re.compile(r"(?<![\d.,])\b1 (?:gold )?(?:stars|blocks|times|tasks)\b|\b(?:0|[2-9]|\d{2,}) (?:gold )?(?:star|block|time|task)\b(?! per)")
+def plural_errors(pg):
+    return BAD_PLURAL.findall(pg.inner_text("body"))
 def seed_storage(ctx, items):
     # Seed once from a throwaway page. An init script would re-run on reload and can
     # overwrite what the app saved (it sometimes sees empty storage on file:// reloads).
@@ -307,6 +315,43 @@ with sync_playwright() as p:
     add(pg, "Laundry", 1)
     check("a cleared task with the same name doesn't block adding", pg.locator(".blk").count() == 1 and not pg.is_visible("#dup"))
     pg.close()
+
+    # 13. long words shrink to fit instead of splitting mid-word
+    pg = b.new_page(viewport={"width": 390, "height": 844}); pg.goto(LOCKED)
+    for t in ["Pay electricity bill", "Book dentist", "Supercalifragilisticexpialidocious"]:
+        add(pg, t, 1)
+    sizes = dict(pg.evaluate("[...document.querySelectorAll('.blk span')].map(s => [s.textContent, parseFloat(getComputedStyle(s).fontSize)])"))
+    split = pg.evaluate(SPLIT_JS)
+    check("words that can fit are not split mid-word", split == ["Supercalifragilisticexpialidocious"], split)
+    check("only blocks with a too-long word get smaller text", sizes["Pay electricity bill"] < sizes["Book dentist"] == 14, sizes)
+    check("text never shrinks below the minimum size", sizes["Supercalifragilisticexpialidocious"] == 11, sizes)
+    pg.set_viewport_size({"width": 1280, "height": 800}); pg.wait_for_timeout(400)
+    big = pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.blk span')).fontSize)")
+    check("text grows back when the blocks get wider", big > sizes["Pay electricity bill"] and "Pay electricity bill" not in pg.evaluate(SPLIT_JS), big)
+    pg.close()
+
+    # 14. counts use the right singular or plural on every screen
+    ctx = b.new_context(viewport={"width": 390, "height": 844}); pg = ctx.new_page(); pg.goto(LOCKED)
+    seen = []
+    def scan(label):
+        seen.extend(f"{label}: {e}" for e in plural_errors(pg))
+    scan("empty")
+    add(pg, "One", 1); scan("one block")
+    hold_clear(pg); scan("one cleared")
+    check("count says '1 of 1 block cleared'", pg.inner_text("#count") == "1 of 1 block cleared")
+    pg.click("#starBtn"); scan("stars, 1 star")
+    check("Stars screen says '1 gold star this week' and '1 star to spend'",
+          " ".join(pg.inner_text(".stars .sh").split()).startswith("★ 1 gold star this week") and pg.inner_text("#spend") == "1 star to spend")
+    pg.fill("#rName", "Tiny"); pg.fill("#rCost", "1"); pg.click("#rAdd")
+    pg.click(".rw[data-reward^='c'] [data-pick]"); scan("picker")
+    pg.click(".rw[data-reward^='c'] [data-alloc]"); scan("full")
+    pg.click(".rw[data-reward^='c'] [data-claim]"); scan("unlocked once")
+    pg.click("#vList button"); scan("voucher")
+    pg.click("#vClose"); pg.click("#backBtn")
+    add(pg, "Two", 2); add(pg, "Three", 3); hold_clear(pg); scan("several")
+    pg.click("#starBtn"); scan("stars, several")
+    check("no '1 stars' or '2 star' style mistakes anywhere", not seen, seen)
+    ctx.close()
     b.close()
 
 print("\nALL PASSED" if not failures else f"\n{len(failures)} FAILED: {failures}")
