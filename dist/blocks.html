@@ -1,4 +1,14 @@
 <!doctype html>
+<!--
+  Blocks: plan the day as blocks, hold one to clear it, earn gold stars, spend them on rewards.
+  One self-contained file for a Home Assistant dashboard; works fully offline and talks to no server.
+  Edit only this file; build.py writes dist/. Layout of this file:
+    CSS    tokens, layout, components (stars screen, rewards, dialogs), landscape layout
+    HTML   planner (Today/Tomorrow), Stars screen, setup and voucher dialogs
+    JS     storage and validation, rewards library and state, stars and rewards rendering, vouchers,
+           planner rendering, events, audio, hold to clear, views, affirmations, setup questions, start-up
+  All user text goes through esc() before reaching innerHTML.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -8,10 +18,15 @@
 <title>Blocks</title>
 
 <style>
+/* ===== Tokens =====
+   Light colours first; dark ones apply by system setting unless data-theme="light", or with data-theme="dark".
+   --gold is for icons and the voucher border; --goldt is the darker gold used for gold text so it stays readable.
+   --edge outlines controls (3:1 contrast); --line is for quiet dividers. */
 :root{--bg:#EEF1F5;--surf:#fff;--ink:#1B2433;--mute:#5E697E;--line:#D6DCE6;--edge:#7F8A9D;--okt:#1A7A5E;--s1:#5B8DEF;--s2:#2FB38E;--s3:#EBA82B;--s4:#EC6461;--onl:#1B2433;--gold:#E0A100;--goldt:#8A6300;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161F;--surf:#1B2230;--ink:#E8ECF4;--mute:#98A3B8;--line:#2B3446;--edge:#6B778F;--okt:#3FC39C;--s1:#6C9AF5;--s2:#3FC39C;--s3:#F2B33D;--s4:#F2736F;--gold:#FFC933;--goldt:#FFC933;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#12161F;--surf:#1B2230;--ink:#E8ECF4;--mute:#98A3B8;--line:#2B3446;--edge:#6B778F;--okt:#3FC39C;--s1:#6C9AF5;--s2:#3FC39C;--s3:#F2B33D;--s4:#F2736F;--gold:#FFC933;--goldt:#FFC933;color-scheme:dark}
+/* ===== Layout: fluid rem sizing, page, headings, day tabs, progress bar, block grid ===== */
 html{font-size:clamp(16px,calc(12px + .9vmin),26px);scroll-padding-top:env(safe-area-inset-top,0px)}
 *,*::before,*::after{box-sizing:inherit}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.4 var(--font)}
@@ -27,6 +42,7 @@ h1{font:800 2.125rem/1.05 var(--font);margin:0 0 0.25rem;letter-spacing:-.02em}
 .bar i{display:block;height:100%;width:0;background:var(--s2);transition:width .4s}
 .wrap{position:relative;container-type:inline-size;margin-bottom:1.125rem}
 .grid{--g:.5rem;--cols:4;--cell:calc((100cqw - (var(--cols) - 1) * var(--g)) / var(--cols));display:grid;grid-template-columns:repeat(var(--cols),1fr);grid-auto-rows:var(--cell);grid-auto-flow:dense;gap:var(--g);min-height:calc(var(--cell) * 2 + var(--g))}
+/* Task blocks. s1-s4 set colour and grid span; .hold shows the 600ms fill while a block is held. */
 .blk{border:0;border-radius:0.75rem;padding:0.5rem;text-align:left;font:inherit;font-size:0.875rem;font-weight:600;line-height:1.2;color:var(--onl);cursor:pointer;overflow:hidden;position:relative;
 display:flex;align-items:flex-start;box-shadow:inset 0 -0.375rem 0 rgba(0,0,0,.14),inset 0 0 0 2px rgba(255,255,255,.28);
 -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -39,6 +55,7 @@ display:flex;align-items:flex-start;box-shadow:inset 0 -0.375rem 0 rgba(0,0,0,.1
 .blk::after{content:"";position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(255,255,255,.45);pointer-events:none}
 .blk.hold{transform:scale(.95);transition:transform .6s ease-out}
 .blk.hold::after{height:100%;transition:height .6s linear}
+/* ===== Components ===== */
 .hint{color:var(--mute);font-size:0.875rem;margin:-0.5rem 0 1.125rem}
 .stars,#f{background:var(--surf);border:1px solid var(--line);border-radius:0.875rem;padding:0.875rem;margin-bottom:1.125rem}
 .sh{display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem;margin-bottom:0.625rem;font-weight:600}
@@ -77,9 +94,12 @@ h2{font:600 0.9375rem/1 var(--font);color:var(--mute);margin:1.5rem 0 0.625rem}
 .done li{display:flex;align-items:center;gap:0.625rem;color:var(--mute);padding:0.5rem 0.75rem;border:1px dashed var(--line);border-radius:0.625rem}
 .done li span{flex:1;text-decoration:line-through;overflow-wrap:anywhere}
 .lnk{position:relative;border:0;background:transparent;color:var(--mute);font:inherit;font-size:0.875rem;cursor:pointer;padding:0.25rem 0.5rem;text-decoration:underline}
+/* Invisible 44px-tall tap area for small text links and the star button, without moving the layout. */
 .lnk::before,.starbtn::before{content:"";position:absolute;left:0;right:0;top:50%;height:max(100%,2.75rem);transform:translateY(-50%)}
+/* Visually hidden, still read by screen readers. */
 .sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 .colA,.colB{min-width:0}
+/* Stars screen: week view, reward tiers and cards, star bank, custom-reward form */
 #starsView{max-width:36rem;margin:0 auto}
 .rw{padding:0.75rem 0;border-top:1px solid var(--line)}
 .rw:first-child{border-top:0;padding-top:0}
@@ -95,6 +115,7 @@ h2{font:600 0.9375rem/1 var(--font);color:var(--mute);margin:1.5rem 0 0.625rem}
 .rrow{display:flex;gap:0.375rem;margin-bottom:0.5rem}.rrow input{flex:1;min-width:0}
 #rEmo{flex:none;width:3.5rem;text-align:center}.rrow .add{flex:1;width:auto;margin:0}
 .addr label{margin-bottom:0.5rem}
+/* Dialogs: the voucher and the setup questions share the .vwrap overlay and .voucher card. */
 .vwrap{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(0,0,0,.55);overflow:auto}
 .vwrap[hidden]{display:none}
 .voucher{width:100%;max-width:24rem;max-height:100%;overflow:auto;background:var(--surf);color:var(--ink);border:3px dashed var(--gold);border-radius:1.25rem;padding:1.5rem 1.25rem;text-align:center}
@@ -124,6 +145,7 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
 .pick b{flex:none;color:var(--goldt)}
 .tag{font-style:normal;font-size:0.875rem;padding:0.25rem 0.5rem}
 .note{margin:0.5rem 0 0}
+/* Landscape tablets: grid on the left, add box and Cleared list on the right. */
 @media (min-width:900px) and (orientation:landscape){
   main{max-width:72rem}
   #planner{display:grid;grid-template-columns:minmax(0,1fr) 22rem;column-gap:1.75rem;align-items:start}
@@ -133,6 +155,7 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
 </style>
 </head>
 <body>
+<!-- Planner (Today/Tomorrow) and the Stars screen; inert while a dialog is open. -->
 <main>
   <div id="planner">
   <div class="colA">
@@ -185,7 +208,9 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
     </section>
   </div>
 </main>
+<!-- Screen-reader announcements (clears, adds, undos). Outside <main> so it still speaks while a dialog is open. -->
 <p class="sr" id="say" role="status"></p>
+<!-- Dialogs -->
 <div class="vwrap" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="sTitle">
   <div class="voucher setup">
     <h2 id="sTitle" tabindex="-1">Let’s tailor your rewards</h2>
@@ -212,6 +237,8 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
 </div>
 <script>
 (function(){
+// ===== Storage: helpers, then load and validate tasks and stars =====
+// Everything read from localStorage is checked here; anything malformed is dropped rather than trusted.
 var SIZES=[{n:1,l:"Small"},{n:2,l:"Medium"},{n:3,l:"Large"},{n:4,l:"Huge"}];
 var KEY="blocks:v2",tasks=[],view=0,size=1,fresh=null,busy=false;
 var calm=window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -219,13 +246,17 @@ function byId(list,id){for(var i=0;i<list.length;i++)if(list[i].id===id)return l
 function addOnce(list,x){if(list.indexOf(x)<0)list.push(x)}
 function isObj(x){return!!x&&typeof x==="object"&&!Array.isArray(x)}
 function obj(k){try{var v=JSON.parse(localStorage.getItem(k)||"null")}catch(e){}return isObj(v)?v:null}
+// Filter that keeps the first item with each id, so a damaged save can't hold duplicates.
 function once(){var s=Object.create(null);return function(x){return s[x.id]?false:(s[x.id]=1)}}
 function arr(k){try{var v=JSON.parse(localStorage.getItem(k)||"null");return Array.isArray(v)?v:[]}catch(e){return[]}}
 var DRE=/^\d{4}-\d{2}-\d{2}$/,IDRE=/^[A-Za-z0-9_-]{1,40}$/;
 tasks=arr(KEY);if(!tasks.length)tasks=arr("blocks:v1");
 tasks=tasks.filter(function(t){return t&&typeof t==="object"&&IDRE.test(String(t.id))&&typeof t.title==="string"&&DRE.test(String(t.day))&&[1,2,3,4].indexOf(t.size)>-1}).map(function(t){return{id:String(t.id),title:t.title.slice(0,80),size:t.size,day:t.day,done:t.done===true,hid:t.hid===true}}).filter(once()).filter(function(t){return t.title.trim()});
 var SK="blocks:stars:v1",stars=arr(SK).filter(function(s){return s&&IDRE.test(String(s.id))&&DRE.test(String(s.d))&&Number.isInteger(s.n)&&s.n>=1&&s.n<=4}).map(function(s){return{id:String(s.id),d:s.d,n:s.n}}).filter(once());
+// Older versions hid cleared tasks with hid:true; those are deleted, with their stars.
 var gone=Object.create(null);tasks.forEach(function(t){if(t.hid)gone[t.id]=1});tasks=tasks.filter(function(t){return!gone[t.id]});stars=stars.filter(function(s){return!gone[s.id]});
+// ===== Rewards: built-in library =====
+// c: cost in stars at the default pace (kept as b), e: emoji, g: interest tags, m: money level, d:1: in the default set.
 var REWARDS=[
   {id:"treat",l:"Treat",e:"🍦",c:4,g:"food",m:"some",d:1},
   {id:"tea",l:"Tea and a quiet moment",e:"🫖",c:4,g:"cosy food",m:"free"},
@@ -293,27 +324,35 @@ var REWARDS=[
   {id:"weekend",l:"Weekend away",e:"🏕️",c:1000,g:"out nature",m:"big",d:1},
   {id:"balloon",l:"Hot-air balloon ride",e:"🎈",c:1500,g:"out",m:"big"}],RK="blocks:rewards:v1",pick=null,justClaimed=null,rmArm=null,CUSTOM=[],HIDDEN=[],REMOVED=[],vCur=null;
 REWARDS.forEach(function(r){r.b=r.c;r.g=r.g.split(" ")});
+// ===== State: setup answers, pace and tiers =====
 var INTERESTS=[{id:"cosy",l:"Quiet and cosy",e:"🧸"},{id:"food",l:"Food treats",e:"🍕"},{id:"screens",l:"Screens and games",e:"🎮"},{id:"making",l:"Making and building",e:"🧱"},
   {id:"nature",l:"Nature and animals",e:"🌳"},{id:"out",l:"Getting out and about",e:"🚂"},{id:"pamper",l:"Pampering",e:"🛁"}];
 var MONEY=[{id:"free",l:"Mostly free"},{id:"some",l:"Some spending"},{id:"big",l:"Big days out"}];
 var PACE=[{id:"light",l:"Up to 5 blocks",m:0.5},{id:"steady",l:"About 6 to 10",m:1},{id:"full",l:"More than 10",m:1.5}];
+// STORE is false where storage doesn't work (e.g. the chat preview), so setup answers couldn't be kept.
 var PK="blocks:prefs:v1",STORE=(function(){try{localStorage.setItem("blocks:t","1");localStorage.removeItem("blocks:t");return true}catch(e){return false}})();
 function oneOf(list,id){return!!byId(list,id)}
 var PREFS=(function(){var v=obj(PK);if(!v)return null;
   return{interests:Array.isArray(v.interests)?v.interests.filter(function(i,n,a){return oneOf(INTERESTS,i)&&a.indexOf(i)===n}):[],
     money:oneOf(MONEY,v.money)?v.money:"some",pace:oneOf(PACE,v.pace)?v.pace:"steady",skipped:v.skipped===true}})();
+// Round scaled prices to whole stars under 20, fives under 100, tens above.
 function nice(v){return v<20?Math.max(1,Math.round(v)):v<100?Math.max(20,Math.round(v/5)*5):Math.round(v/10)*10}
 function applyPace(){var m=byId(PACE,PREFS?PREFS.pace:"steady").m;REWARDS.forEach(function(r){r.c=m===1?r.b:nice(r.b*m)});CUSTOM.forEach(function(c){c.c=tierCost(c.t)})}
 applyPace();
 function allR(){return REWARDS.filter(function(r){return HIDDEN.indexOf(r.id)<0}).concat(CUSTOM)}
 var TIERS=[{id:"small",l:"Small",max:20},{id:"medium",l:"Medium",max:99},{id:"big",l:"Big",max:399},{id:"stretch",l:"Stretch",max:Infinity}],tierOpen={},tierNow={},rTier="small";
+// Tiers come from base costs, so changing the pace never moves a reward between tiers.
 function tierOf(r){if(r.custom)return r.t;var c=r.b||r.c;for(var i=0;i<TIERS.length;i++)if(c<=TIERS[i].max)return TIERS[i].id}
+// A custom reward costs the median of its tier's built-ins (all of them, hidden or not).
 function tierCost(t){var c=REWARDS.filter(function(r){return tierOf(r)===t}).map(function(r){return r.c}).sort(function(a,b){return a-b}),m=c.length>>1;
   return c.length%2?c[m]:Math.round((c[m-1]+c[m])/2)}
+// rew() finds a reward that is currently shown; anyR() also finds hidden ones (for vouchers).
 function rew(id){var r=byId(REWARDS,id);return r?(HIDDEN.indexOf(id)<0?r:undefined):byId(CUSTOM,id)}
 function anyR(id){return byId(REWARDS,id)||byId(CUSTOM,id)}
 function str(x,max){return typeof x==="string"&&x.trim()?x.trim().slice(0,max):""}
 function okCost(x){return Number.isInteger(x)&&x>=1&&x<=99999}
+// Rewards state (blocks:rewards:v1): allocations, spent task ids, voucher snapshots, custom and hidden
+// rewards, rewards removed by hand, and the star bank. Older per-reward spare stars (credit) move into the bank.
 var rw=(function(){var v=obj(RK)||{};
   var seen=Object.create(null);REWARDS.forEach(function(r){seen[r.id]=1});
   (Array.isArray(v.hidden)?v.hidden:[]).forEach(function(id){if(typeof id==="string"&&seen[id]===1)addOnce(HIDDEN,id)});
@@ -337,7 +376,10 @@ var rw=(function(){var v=obj(RK)||{};
   Object.keys(ba).forEach(function(k){var n=Math.min(ba[k],bank-ub);if(n>0){ba[k]=n;ub+=n}else delete ba[k]});
   return{alloc:al,spent:sp,claims:cl,custom:CUSTOM,hidden:HIDDEN,bank:bank,bankAlloc:ba,removed:REMOVED,lib:v.lib===2?2:undefined}})();
 function inUse(id){return Object.keys(rw.alloc).some(function(k){return rw.alloc[k]===id})||!!rw.bankAlloc[id]}
+// One-time move to the 65-reward library: hide the non-default rewards unless stars are on them.
 if(rw.lib!==2){REWARDS.forEach(function(r){if(!r.d&&!inUse(r.id))addOnce(HIDDEN,r.id)});rw.lib=2}
+// Keep up to 8 best matches per tier (topped up to 3), hide the rest. Rewards with stars, and rewards the
+// user removed by hand, are decided by inUse/REMOVED rather than by the answers.
 function tailor(p){var want=p.interests.length?p.interests:INTERESTS.map(function(i){return i.id}),
     okM=p.money==="free"?["free"]:p.money==="some"?["free","some"]:["free","some","big"],keep={};
   function score(r){return r.g.filter(function(x){return want.indexOf(x)>-1}).length}
@@ -347,19 +389,23 @@ function tailor(p){var want=p.interests.length?p.interests:INTERESTS.map(functio
     a.forEach(function(r){keep[r.id]=1})});
   HIDDEN.length=0;REWARDS.forEach(function(r){if((!keep[r.id]||REMOVED.indexOf(r.id)>-1)&&!inUse(r.id))HIDDEN.push(r.id)});
   return REWARDS.length-HIDDEN.length}
+// ===== Saving and small helpers =====
 function savePrefs(){try{localStorage.setItem(PK,JSON.stringify(PREFS))}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(SK,JSON.stringify(stars));localStorage.setItem(RK,JSON.stringify(rw))}catch(e){}}
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function key(off){var d=new Date();d.setDate(d.getDate()+off);return dk(d)}
 function find(id){return byId(tasks,id)}
+// Time-based id with a random tail; taken() says whether an id is already used.
 function uid(prefix,taken){var i;do{i=(prefix||"")+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36)}while((taken||find)(i));return i}
 function minis(n){var h="<span class='mini"+(n===4?" h":"")+"'>";for(var i=0;i<n;i++)h+="<b class='s"+n+"'></b>";return h+"</span>"}
 
+// ===== Add box: size picker =====
 var sz=$("sizes");
 SIZES.forEach(function(s){var b=document.createElement("button");b.type="button";b.dataset.n=s.n;b.innerHTML=minis(s.n)+s.l;b.onclick=function(){size=s.n;paintSizes()};sz.appendChild(b)});
 function paintSizes(){[].forEach.call(sz.children,function(b){b.setAttribute("aria-pressed",String(+b.dataset.n===size))})}
 
+// ===== Stars: week view and balance =====
 var lastTot=null;
 function mon(off){var d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7)+7*off);return d}
 function dk(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(x<10?"0":"")+x}
@@ -377,23 +423,31 @@ function renderStars(){
   $("past").innerHTML=ch;
   if($("starsView").hidden)prune();else renderRewards();
 }
+// ===== Rewards: allocations and the star bank =====
 function starOf(id){return byId(stars,id)}
 function unstar(id){stars=stars.filter(function(s){return s.id!==id})}
 function starSum(f){return stars.reduce(function(s,x){return f(x)?s+x.n:s},0)}
 function spent(id){return rw.spent.indexOf(id)>-1}
+// A cleared task that has stars: what can be allocated to a reward.
 function unit(id){var s=starOf(id),t=s&&find(id);return t?{id:id,n:s.n,d:s.d,t:t.title}:null}
 function banked(){return Object.keys(rw.bankAlloc).reduce(function(s,k){return s+rw.bankAlloc[k]},0)}
 function bankFree(){return rw.bank-banked()}
+// Drop allocations whose task or reward is gone, and UI state (picker, Remove, unlock note) for rewards no
+// longer shown. Runs on every render, so Remove and tailoring don't each clean up by hand.
 function prune(){Object.keys(rw.alloc).forEach(function(k){if(!unit(k)||spent(k)||!rew(rw.alloc[k]))delete rw.alloc[k]});Object.keys(rw.bankAlloc).forEach(function(k){if(!rew(k))delete rw.bankAlloc[k]});
   if(pick&&!rew(pick))pick=null;if(rmArm&&!rew(rmArm))rmArm=null;if(justClaimed&&!rew(justClaimed))justClaimed=null}
+// After a price change, keep bank stars on a reward only up to what it still needs.
 function fitBank(){Object.keys(rw.bankAlloc).forEach(function(k){var R=rew(k);if(!R)return;var b=rw.bankAlloc[k],need=R.c-(allocTo(k).n-b);if(need<b){if(need>0)rw.bankAlloc[k]=need;else delete rw.bankAlloc[k]}})}
+// Stars allocated to each reward (tasks plus bank), built in one pass per render.
 function allocs(){var m=Object.create(null);function at(r){return m[r]||(m[r]={n:rw.bankAlloc[r]||0,ids:[],bank:rw.bankAlloc[r]||0})}
   Object.keys(rw.bankAlloc).forEach(at);Object.keys(rw.alloc).forEach(function(k){var e=at(rw.alloc[k]);e.n+=unit(k).n;e.ids.push(k)});return m}
 function allocTo(r){return allocs()[r]||{n:0,ids:[],bank:0}}
+// Unallocated, unspent cleared tasks, newest first, for the pickers.
 function free(){return stars.map(function(s){return unit(s.id)}).filter(function(u){return u&&!rw.alloc[u.id]&&!spent(u.id)}).sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0})}
 function plw(n,w){return n+" "+w+(n===1?"":"s")}
 function pl(n){return plw(n,"star")}
 function fd(k,o){var p=k.split("-");return new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString(undefined,o)}
+// Reward cards grouped into collapsible tiers, then the star bank line and the Vouchers list.
 function renderRewards(){
   prune();var fr=free(),h="",AL=allocs(),none={n:0,ids:[],bank:0};
   var bf=bankFree();$("spend").textContent=pl(fr.reduce(function(s,x){return s+x.n},0)+bf)+" to spend";
@@ -429,7 +483,9 @@ function renderRewards(){
   var v="";rw.claims.slice().reverse().forEach(function(c){v+="<button type='button' data-voucher='"+esc(c.id)+"'><span>"+esc(c.e)+" "+esc(c.l)+" <span class='mute'>"+esc(fd(c.d,{day:"numeric",month:"short",year:"numeric"}))+(c.shared?" · Claimed":"")+"</span></span><b>★ "+c.c+"</b></button>"});
   $("vList").innerHTML=v;$("vSec").hidden=!rw.claims.length;
 }
+// ===== Vouchers: saved snapshot, JPG for sharing, dialog =====
 function fit(x,t,w){if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…"}
+// Draw the voucher on a canvas (no network, no files); null if the browser can't.
 function vImage(c){try{
   var W=1080,P=80,list=c.tasks.slice(0,14),more=c.tasks.length-list.length,rows=list.length+(more?1:0)+(c.tasks.length?0:1),H=640+rows*64+80;
   var cv=document.createElement("canvas");cv.width=W;cv.height=H;var x=cv.getContext("2d");if(!x)return null;
@@ -448,6 +504,7 @@ function vImage(c){try{
   if(more){y+=64;x.fillText("+ "+plw(more,"more task"),P,y)}
   if(!c.tasks.length){y+=64;x.fillText("Task list not recorded",P,y)}
   return cv}catch(e){return null}}
+// While a dialog is open the page behind is inert, so Tab and holds can't reach the blocks.
 function dlg(){return!$("setup").hidden||!$("voucher").hidden}
 function modal(){document.querySelector("main").inert=dlg()}
 function vMsg(t){$("vMsg").textContent=t}
@@ -459,8 +516,10 @@ function openV(id){var c=byId(rw.claims,id);if(!c)return;vCur=c;
   $("voucher").hidden=false;modal();paintV();(c.shared?$("vClose"):$("vShare")).focus()}
 function paintV(){var c=vCur;if(!c)return;$("vShare").hidden=c.shared;$("vDone").hidden=!c.shared;
   $("vDone").textContent=c.shared?"✓ Claimed "+fd(c.sd,{day:"numeric",month:"long",year:"numeric"}):""}
+// render() replaces the opener, so find it again by its voucher id to return focus.
 function closeV(){if($("voucher").hidden)return;$("voucher").hidden=true;modal();var f=vCur&&document.querySelector("[data-voucher='"+vCur.id+"']");vCur=null;if(f)f.focus()}
 function vName(c){var n=c.l.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40);return "voucher-"+(n||"reward")+"-"+c.d+".jpg"}
+// Share saves the JPG through a data: link, then marks the voucher Claimed.
 $("vShare").onclick=function(){var c=vCur;if(!c||c.shared)return;var cv=vImage(c),url=null;
   try{url=cv&&cv.toDataURL("image/jpeg",0.92)}catch(e){}
   if(!url||url.indexOf("data:image/jpeg")!==0){vMsg("Couldn’t make the image here. Take a screenshot of the voucher instead.");return}
@@ -470,6 +529,7 @@ $("vShare").onclick=function(){var c=vCur;if(!c||c.shared)return;var cv=vImage(c
 $("vClose").onclick=closeV;
 $("voucher").addEventListener("click",function(e){if(e.target===$("voucher"))closeV()});
 document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;if(!$("setup").hidden)$("sSkip").click();else closeV()});
+// ===== Custom rewards form =====
 function paintTiers(){var h="";TIERS.forEach(function(t){h+="<button type='button' data-rtier='"+t.id+"' aria-pressed='"+(rTier===t.id)+"'>"+t.l+"<b class='gold'>★ "+tierCost(t.id)+"</b></button>"});$("rTiers").innerHTML=h}
 $("rTiers").addEventListener("click",function(e){var b=e.target.closest("[data-rtier]");if(b){rTier=b.dataset.rtier;paintTiers()}});
 paintTiers();
@@ -483,6 +543,8 @@ function addReward(){var n=$("rName").value.trim(),em=$("rEmo").value.trim(),t=r
 $("rAdd").onclick=addReward;
 function onEnter(el,fn){el.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();fn()}})}
 onEnter($("rName"),addReward);onEnter($("rEmo"),addReward);
+// ===== Planner: clearing, rendering and adding tasks =====
+// Clear, then set after a moment, so the same message twice is still announced.
 function say(t){var e=$("say");e.textContent="";setTimeout(function(){e.textContent=t},50)}
 function award(t){unstar(t.id);stars.push({id:t.id,d:key(0),n:t.size});say("Cleared "+t.title+". "+plw(t.size,"gold star")+" earned.")}
 function floatStars(b,n){
@@ -491,10 +553,13 @@ function floatStars(b,n){
   var a=p.animate([{transform:"translate(-50%,-50%) scale(.6)",opacity:0},{transform:"translate(-50%,-90%) scale(1.15)",opacity:1,offset:.25},{transform:"translate(-50%,-230%) scale(1)",opacity:0}],{duration:1100,easing:"ease-out"});
   a.onfinish=function(){p.remove()};
 }
+// Block positions before a change, so render() can slide blocks to their new places.
 function rects(){var m={};[].forEach.call($("grid").querySelectorAll(".blk"),function(b){m[b.dataset.id]=b.getBoundingClientRect()});return m}
 
+// Width of the widest single word, so fitBlocks() only shrinks text when a word can't fit.
 function widest(s){var t=s.firstChild,w=0,m,re=/\S+/g,rg=document.createRange();if(!t||t.nodeType!==3)return 0;
   while((m=re.exec(t.data))){rg.setStart(t,m.index);rg.setEnd(t,m.index+m[0].length);var rs=rg.getClientRects(),x=0;for(var i=0;i<rs.length;i++)x+=rs[i].width;if(x>w)w=x}return w}
+// Shrink a block's text 1px at a time (to 0.6875rem) until every word fits. Writes first, then reads.
 function fitBlocks(){
   var min=parseFloat(getComputedStyle(document.documentElement).fontSize)*0.6875;
   var spans=[].slice.call($("grid").querySelectorAll(".blk span"));
@@ -543,6 +608,7 @@ function burst(b){
   }
 }
 
+// The 900ms timer finishes the clear even if the animation never reports back.
 function clearTask(b){
   if(busy)return;var t=find(b.dataset.id);if(!t)return;
   function finish(){if(t.done)return;var prev=rects();delete prev[t.id];t.done=true;award(t);render(prev);showAff();busy=false}
@@ -553,6 +619,7 @@ function clearTask(b){
 }
 
 function norm(x){return x.trim().replace(/\s+/g," ").toLowerCase()}
+// A name matching an unfinished task on either day is blocked unless "Add anyway" (force).
 function addTask(force){var v=$("name").value.trim();if(!v)return;
   if(force!==true){var d=tasks.filter(function(t){return!t.done&&norm(t.title)===norm(v)})[0];
     if(d){var on=d.day===key(0)?"Today":d.day===key(1)?"Tomorrow":fd(d.day,{weekday:"long",day:"numeric",month:"short"});
@@ -568,6 +635,7 @@ $("dup").addEventListener("click",function(e){if(e.target.closest("#dupAdd"))add
 onEnter($("name"),addTask);
 $("tTom").onclick=function(){view=1;render()};
 $("tToday").onclick=function(){view=0;render()};
+// ===== Events: one delegated click handler for everything rendered as HTML =====
 document.addEventListener("click",function(e){
   var vo=e.target.closest("[data-voucher]");if(vo){openV(vo.dataset.voucher);return}
   var rm=e.target.closest("[data-rmr]");
@@ -591,6 +659,8 @@ document.addEventListener("click",function(e){
     rw.bank-=A.bank;delete rw.bankAlloc[R.id];if(A.n>R.c)rw.bank+=A.n-R.c;justClaimed=R.id;pick=null;audio();ding();render();
     var nb=document.querySelector("[data-reward='"+R.id+"']");if(nb)nb.scrollIntoView({block:"nearest"});openV(cid)}
 });
+// ===== Audio: six synthesized chimes, no files =====
+// The AudioContext is created on the first hold, since browsers only allow sound after a gesture.
 var AC=null;
 function audio(){try{if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C()}if(AC&&AC.state==="suspended")AC.resume()}catch(e){}return AC}
 var CHIMES=[
@@ -601,6 +671,7 @@ var CHIMES=[
   [[1318.5,0,.3],[1568,.12,.3],[1318.5,.24,.3],[2093,.36,.8]],
   [[1046.5,0,.45],[1318.5,.12,.45],[1568,.24,.45],[1975.5,.36,.9]]
 ],deckC=[],lastC=-1;
+// Shuffled indices, never starting with the one just played. Used for chimes and affirmations.
 function deckOf(n,last){var d=[],i,j,x;for(i=0;i<n;i++)d.push(i);for(i=n-1;i>0;i--){j=Math.floor(Math.random()*(i+1));x=d[i];d[i]=d[j];d[j]=x}
   if(d[n-1]===last)d.unshift(d.pop());return d}
 function nextChime(){if(!deckC.length)deckC=deckOf(CHIMES.length,lastC);lastC=deckC.pop();return CHIMES[lastC]}
@@ -608,6 +679,7 @@ function ding(){var c=audio();if(!c)return;try{var t0=c.currentTime,N=nextChime(
   N.forEach(function(n){var t=t0+n[1],m=c.createGain();
     m.gain.setValueAtTime(0.0001,t);m.gain.exponentialRampToValueAtTime(pk,t+0.01);m.gain.exponentialRampToValueAtTime(0.0001,t+n[2]);m.connect(c.destination);
     [[n[0],1],[n[0]*2,.3],[n[0]*3,.1]].forEach(function(p){var o=c.createOscillator(),v=c.createGain();o.type="sine";o.frequency.value=p[0];v.gain.value=p[1];o.connect(v);v.connect(m);o.start(t);o.stop(t+n[2]+.05)})})}catch(e){}}
+// ===== Hold to clear: 600ms press; a tap or sliding off the block cancels =====
 var HOLD=600,holdT=null,holdB=null,g=$("grid");
 function stopHold(){if(holdT){clearTimeout(holdT);holdT=null}if(holdB){holdB.classList.remove("hold");holdB=null}}
 function startHold(b){if(busy||holdB||dlg())return;audio();holdB=b;b.classList.add("hold");holdT=setTimeout(function(){var x=holdB;holdT=null;holdB=null;x.classList.remove("hold");clearTask(x)},HOLD)}
@@ -617,18 +689,23 @@ g.addEventListener("pointermove",function(e){if(!holdB)return;var r=holdB.getBou
 g.addEventListener("contextmenu",function(e){e.preventDefault()});
 g.addEventListener("keydown",function(e){var b=e.target.closest(".blk");if(b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();if(!e.repeat)startHold(b)}});
 g.addEventListener("keyup",stopHold);
+// ===== Views: planner and Stars screen =====
 function show(v){stopHold();closeV();pick=null;justClaimed=null;rmArm=null;$("planner").hidden=v;$("starsView").hidden=!v;
   if(v)render();else{$("tailorMsg").textContent="";fitBlocks()}window.scrollTo(0,0);(v?$("backBtn"):$("starBtn")).focus()}
 $("starBtn").onclick=function(){show(true)};
 $("backBtn").onclick=function(){show(false)};
+// ===== Affirmations: the add box placeholder changes only when a task is added or cleared =====
 var AFF=["Small steps still count.","Just the next block today.","Progress, not perfection.","You’ve done more than you think.","One block at a time.","Rest is part of the plan.","Starting is the hard part.","Future you will be grateful.","Good enough is good.","You can do hard things.","You showed up. That counts.","Be kind to yourself today.","Done beats flawless.","Your effort matters.","Tomorrow-you has a plan."],deck=[],lastA=-1;
 function nextAff(){if(!deck.length)deck=deckOf(AFF.length,lastA);lastA=deck.pop();return AFF[lastA]}
 function showAff(){var e=$("name");if(calm||!e.animate){e.placeholder=nextAff();return}e.classList.add("fade");setTimeout(function(){e.placeholder=nextAff();e.classList.remove("fade")},500)}
 $("name").placeholder=nextAff();
 
+// ===== Midnight carry-over: unfinished tasks move to the new Today =====
 var lastDay=key(0);
 function rollover(){var t0=key(0);tasks.forEach(function(t){if(!t.done&&t.day<t0)t.day=t0});lastDay=t0}
 function tick(){if(key(0)!==lastDay){rollover();render()}}
+// ===== Setup questions =====
+// Answers stay in blocks:prefs:v1 on this device. Skip (or Escape) keeps everything as it is.
 var sAns=null,sFrom=null;
 function paintSetup(){function opts(list,on,multi){return list.map(function(o){return "<button type='button' class='opt' data-opt='"+o.id+"' aria-pressed='"+(multi?on.indexOf(o.id)>-1:on===o.id)+"'>"+(o.e?o.e+" ":"")+o.l+"</button>"}).join("")}
   $("sInt").innerHTML=opts(INTERESTS,sAns.interests,true);$("sMoney").innerHTML=opts(MONEY,sAns.money);$("sPace").innerHTML=opts(PACE,sAns.pace)}
@@ -646,6 +723,7 @@ $("sGo").onclick=function(){var was={};allR().forEach(function(r){if(allocTo(r.i
     (moved?" "+plw(moved,"reward")+" you’ve started "+(moved===1?"has":"have")+" a new price.":"")};
 $("sSkip").onclick=function(){if(!PREFS){PREFS={interests:[],money:"some",pace:"steady",skipped:true};savePrefs()}closeSetup()};
 $("tailorBtn").onclick=function(){openSetup($("tailorBtn"))};
+// ===== Start-up: checked again every minute and when the tab comes back =====
 rollover();paintSizes();render();
 if(STORE&&!PREFS)openSetup();
 setInterval(tick,60000);document.addEventListener("visibilitychange",tick);
