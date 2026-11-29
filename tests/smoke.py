@@ -24,6 +24,11 @@ SPLIT_JS = """() => [...document.querySelectorAll('.blk span')].filter(s => {
 BAD_PLURAL = re.compile(r"(?<![\d.,])\b1 (?:gold )?(?:stars|blocks|times|tasks)\b|\b(?:0|[2-9]|\d{2,}) (?:gold )?(?:star|block|time|task)\b(?! per)")
 def plural_errors(pg):
     return BAD_PLURAL.findall(pg.inner_text("body"))
+def reveal(pg, sel):
+    # Open the collapsed reward tier that holds sel, if it is hidden.
+    if pg.locator(sel).count() and not pg.is_visible(sel):
+        tid = pg.evaluate("s => document.querySelector(s).closest('.tier').dataset.tier", sel)
+        pg.click(f"[data-tier-btn='{tid}']"); pg.wait_for_timeout(50)
 def seed_storage(ctx, items):
     # Seed once from a throwaway page. An init script would re-run on reload and can
     # overwrite what the app saved (it sometimes sees empty storage on file:// reloads).
@@ -155,6 +160,7 @@ with sync_playwright() as p:
     pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.goto(LOCKED); pg.wait_for_timeout(300)
     pg.click("#starBtn"); pg.wait_for_timeout(200)
     T, Z = "[data-reward='treat']", "[data-reward='zoo']"
+    reveal(pg, Z)
     check("rewards list Treat (4) and Zoo visit (500)", "Treat" in pg.inner_text(T) and "0 / 4" in pg.inner_text(T) and "Zoo visit" in pg.inner_text(Z) and "0 / 500" in pg.inner_text(Z))
     check("rewards show emojis", "🍦" in pg.inner_text(T) and "🦁" in pg.inner_text(Z))
     costs = pg.evaluate("[...document.querySelectorAll('.rw[data-reward]:not([data-custom]) .sh > span')].map(e => +e.textContent.split('/')[1])")
@@ -162,6 +168,7 @@ with sync_playwright() as p:
     check("stars to spend shown", pg.inner_text("#spend") == "6 stars to spend")
     pg.click(T + " [data-pick]"); pg.click(T + " [data-alloc='r3']"); pg.wait_for_timeout(100)
     check("allocating a task adds its stars", "3 / 4" in pg.inner_text(T) and pg.locator(T + " [data-claim]").count() == 0 and pg.inner_text("#spend") == "3 stars to spend")
+    reveal(pg, Z)
     pg.click(Z + " [data-pick]")
     check("allocated task not offered to another reward", pg.locator(Z + " [data-alloc='r3']").count() == 0 and pg.locator(Z + " [data-alloc='r2']").count() == 1)
     pg.click(Z + " [data-pick]"); pg.click(T + " [data-pick]"); pg.click(T + " [data-alloc='r2']"); pg.wait_for_timeout(100)
@@ -177,11 +184,13 @@ with sync_playwright() as p:
     check("spent tasks show Spent instead of Undo", pg.locator("[data-undo]").count() == 1 and pg.locator(".tag").count() == 2)
     pg.reload(); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
     check("claims persist across reload", "Unlocked 1 time" in pg.inner_text(T) and pg.inner_text("#spend") == "2 stars to spend")
-    pg.click(Z + " [data-pick]"); pg.click(Z + " [data-alloc='r2']"); pg.click("#backBtn"); pg.wait_for_timeout(200)
+    reveal(pg, Z); pg.click(Z + " [data-pick]"); pg.click(Z + " [data-alloc='r2']"); pg.click("#backBtn"); pg.wait_for_timeout(200)
     pg.click("[data-undo]"); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    reveal(pg, Z)
     check("Undo of an allocated task takes its stars off the reward", "0 / 500" in pg.inner_text(Z))
     pg.evaluate("localStorage.setItem('blocks:rewards:v1',JSON.stringify({alloc:{r1:'nope','<x>':'zoo'},spent:[1,'ok'],claims:[{r:'zoo',d:'bad',n:1}]}))")
     pg.reload(); pg.wait_for_timeout(300); pg.click("#starBtn")
+    reveal(pg, Z)
     check("bad rewards data is ignored on load", "0 / 500" in pg.inner_text(Z) and "Unlocked" not in pg.inner_text(Z))
     check("rewards: no page errors", not errs, errs)
     ctx.close()
@@ -284,6 +293,7 @@ with sync_playwright() as p:
     check("bank stars can be put back", "1 / 4" in pg.inner_text(T) and pg.locator(T + " [data-bank]").count() == 1)
     pg.click(T + " [data-bank]"); pg.click("[data-alloc='s4']"); pg.wait_for_timeout(100); pg.click(T + " [data-claim]"); pg.wait_for_timeout(200)
     check("bank is drawn down and the new overflow banked", "Star bank ★ 2" in " ".join(pg.inner_text("#bank").split()) and pg.inner_text("#wk2") == "2")
+    reveal(pg, Z)
     pg.click(Z + " [data-pick]")
     check("bank only offers what a reward still needs", "★ 2" in pg.inner_text(Z + " [data-bank]"))
     pg.click(Z + " [data-pick]")
@@ -353,6 +363,35 @@ with sync_playwright() as p:
     add(pg, "Two", 2); add(pg, "Three", 3); hold_clear(pg); scan("several")
     pg.click("#starBtn"); scan("stars, several")
     check("no '1 stars' or '2 star' style mistakes anywhere", not seen, seen)
+    ctx.close()
+
+    # 15. reward tiers collapse
+    seed_t = [{"id": "z1", "title": "Big job", "size": 4, "day": "2026-12-02", "done": True},
+              {"id": "z2", "title": "Small job", "size": 1, "day": "2026-12-02", "done": True}]
+    ctx = b.new_context(timezone_id="UTC", viewport={"width": 400, "height": 900})
+    ctx.clock.install(time=dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc))
+    seed_storage(ctx, {"blocks:v2": json.dumps(seed_t), "blocks:stars:v1": json.dumps([{"id": "z1", "d": "2026-12-02", "n": 4}, {"id": "z2", "d": "2026-12-02", "n": 1}])})
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.goto(LOCKED); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    def opened():
+        return {t.get_attribute("data-tier-btn"): t.get_attribute("aria-expanded") == "true" for t in pg.query_selector_all("[data-tier-btn]")}
+    hdr = lambda t: " ".join(pg.inner_text(f"[data-tier-btn='{t}']").split())
+    check("tiers: Small open, Medium, Big and Stretch collapsed", opened() == {"small": True, "medium": False, "big": False, "stretch": False}, opened())
+    check("collapsed tier hides its rewards", not pg.is_visible("[data-reward='zoo']") and pg.is_visible("[data-reward='treat']"))
+    check("tier headers show count and star range", "Small 6 rewards · ★ 4–12" in hdr("small") and "Stretch 4 rewards · ★ 450–1000" in hdr("stretch"), [hdr("small"), hdr("stretch")])
+    pg.click("[data-tier-btn='stretch']"); pg.wait_for_timeout(50)
+    check("tapping a header opens the tier", pg.is_visible("[data-reward='zoo']") and opened()["stretch"])
+    pg.click("[data-tier-btn='small']"); pg.wait_for_timeout(50)
+    check("tapping an open header collapses it", not pg.is_visible("[data-reward='treat']") and not opened()["small"])
+    pg.click("[data-reward='zoo'] [data-pick]"); pg.click("[data-alloc='z1']"); pg.wait_for_timeout(50)
+    check("tier header shows rewards in progress", "1 in progress" in hdr("stretch"))
+    pg.reload(); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("tier with a reward in progress opens by itself", opened()["stretch"] and pg.is_visible("[data-reward='zoo']"))
+    check("tier open state resets on reload", opened()["small"])
+    pg.click("[data-reward='zoo'] [data-unalloc]"); pg.click("[data-reward='treat'] [data-pick]"); pg.click("[data-alloc='z1']"); pg.wait_for_timeout(50)
+    check("tier header flags a reward ready to unlock", "1 ready to unlock" in hdr("small"), hdr("small"))
+    pg.fill("#rName", "Mine"); pg.fill("#rCost", "3"); pg.click("#rAdd"); pg.wait_for_timeout(50)
+    check("custom rewards get their own open group", opened().get("mine") is True and "Your rewards 1 reward · ★ 3" in hdr("mine"))
+    check("tiers: no page errors", not errs, errs)
     ctx.close()
     b.close()
 
