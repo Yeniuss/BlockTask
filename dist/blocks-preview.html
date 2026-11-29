@@ -84,7 +84,13 @@ h2{font:600 0.9375rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;col
 .rw:first-child{border-top:0;padding-top:0}
 .rw .bar{margin:0 0 0.5rem}.rw .bar i{background:var(--gold)}
 .rw .add{margin-top:0.625rem}
+.tier{border-top:1px solid var(--line)}.tier:first-child{border-top:0}
+.th{width:100%;display:flex;align-items:center;gap:0.5rem;background:none;border:0;padding:0.75rem 0;font:inherit;font-weight:700;color:var(--ink);cursor:pointer;text-align:left}
+.th .chev{display:inline-block;width:1rem;color:var(--mute);transition:transform .2s}.th[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.tsum{font-weight:400;font-size:0.875rem}.tstat{margin-left:auto;font-size:0.875rem;font-weight:600;white-space:nowrap}
+.tb{padding-bottom:0.5rem}
 .bankline{padding-bottom:0.75rem;margin-bottom:0.75rem;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:baseline;gap:0.375rem}.gold{color:var(--gold)}
+.rtiers{margin:0.25rem 0 0.75rem}.rtiers b{font-size:0.8125rem}
 .rrow{display:flex;gap:0.375rem;margin-bottom:0.5rem}.rrow input{flex:1;min-width:0}
 #rEmo{flex:none;width:3.5rem;text-align:center}.rrow .add{flex:1;width:auto;margin:0}
 .addr label{margin-bottom:0.5rem}
@@ -101,8 +107,6 @@ h2{font:600 0.9375rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;col
 .vt li{display:flex;justify-content:space-between;gap:0.5rem;padding:0.375rem 0.625rem;background:var(--bg);border-radius:0.5rem;font-size:0.875rem;overflow-wrap:anywhere}
 .vt li b{flex:none;color:var(--gold)}
 .dup{font-size:0.875rem}.dup .lnk{padding:0.25rem 0;margin-left:0.25rem}
-.vpic{margin:0}.vpic img{display:block;width:100%;height:auto;border-radius:0.75rem;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
-.vpic figcaption{margin-top:0.5rem;font-weight:600}
 .vc{color:var(--s2);font-weight:800;font-size:1.125rem;margin:1rem 0 0}
 .vb{display:flex;gap:0.5rem;margin-top:1rem}.vb .add{flex:1}
 .emo{font-size:1.25rem;line-height:1;vertical-align:-0.125rem}
@@ -160,8 +164,9 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
       <div id="rewards"></div>
       <div class="rw addr" role="group" aria-label="Add your own reward">
         <label for="rName">Add your own reward</label>
-        <div class="rrow"><input type="text" id="rEmo" maxlength="8" placeholder="🎁" aria-label="Emoji (optional)" autocomplete="off"><input type="text" id="rName" maxlength="40" placeholder="Movie night" autocomplete="off"></div>
-        <div class="rrow"><input type="number" id="rCost" min="1" max="99999" step="1" inputmode="numeric" placeholder="Star value" aria-label="Star value"><button class="add" type="button" id="rAdd">Add reward</button></div>
+        <div class="rrow"><input type="text" id="rEmo" maxlength="8" placeholder="🎁" aria-label="Emoji (optional)" autocomplete="off"><input type="text" id="rName" maxlength="40" placeholder="Picnic in the park" autocomplete="off"></div>
+        <div class="sizes rtiers" role="group" aria-label="Tier" id="rTiers"></div>
+        <button class="add" type="button" id="rAdd">Add reward</button>
         <p class="mute note" id="rMsg" role="status"></p>
       </div>
     </section>
@@ -173,7 +178,6 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
 </main>
 <div class="vwrap" id="voucher" hidden role="dialog" aria-modal="true" aria-labelledby="vTitle">
   <div class="voucher">
-    <div id="vBody">
     <div class="vk">Reward voucher</div>
     <div class="ve" id="vEmo" aria-hidden="true"></div>
     <h2 id="vTitle"></h2>
@@ -181,8 +185,6 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
     <p class="mute vd" id="vDate"></p>
     <div class="vh">Earned by</div>
     <ul class="vt" id="vTasks"></ul>
-    </div>
-    <figure class="vpic" id="vPic" hidden><img id="vImg" alt="Voucher picture"><figcaption>Press and hold the picture to save it.</figcaption></figure>
     <p class="vc" id="vDone" hidden></p>
     <div class="vb"><button class="add" type="button" id="vShare">Share</button><button class="starbtn" type="button" id="vClose">Close</button></div>
     <p class="mute note" id="vMsg" role="status"></p>
@@ -199,14 +201,29 @@ tasks=arr(KEY);if(!tasks.length)tasks=arr("blocks:v1");
 tasks=tasks.filter(function(t){return t&&typeof t==="object"&&IDRE.test(String(t.id))&&typeof t.title==="string"&&DRE.test(String(t.day))&&[1,2,3,4].indexOf(t.size)>-1}).map(function(t){return{id:String(t.id),title:t.title.slice(0,80),size:t.size,day:t.day,done:t.done===true,hid:t.hid===true}});
 var SK="blocks:stars:v1",stars=arr(SK).filter(function(s){return s&&IDRE.test(String(s.id))&&DRE.test(String(s.d))&&Number.isInteger(s.n)&&s.n>=1&&s.n<=4}).map(function(s){return{id:String(s.id),d:s.d,n:s.n}});
 var gone={};tasks.forEach(function(t){if(t.hid)gone[t.id]=1});tasks=tasks.filter(function(t){return!gone[t.id]});stars=stars.filter(function(s){return!gone[s.id]});
-var REWARDS=[{id:"treat",l:"Treat",e:"🍦",c:4},{id:"zoo",l:"Zoo visit",e:"🦁",c:500}],RK="blocks:rewards:v1",pick=null,justClaimed=null,lastClaim=null,rmArm=null,CUSTOM=[],vCur=null,vFrom=null;
+var REWARDS=[
+  {id:"treat",l:"Treat",e:"🍦",c:4},{id:"snack",l:"Favourite snack",e:"🍫",c:5},{id:"coffee",l:"Fancy coffee",e:"☕",c:6},
+  {id:"music",l:"Music on headphones",e:"🎧",c:7},{id:"episode",l:"Guilt-free episode",e:"📺",c:8},{id:"bath",l:"Long bath",e:"🛁",c:10},
+  {id:"quiet",l:"Cosy quiet hour",e:"🧸",c:10},{id:"games",l:"Hour of games",e:"🎮",c:12},
+  {id:"fidget",l:"New fidget toy",e:"🌀",c:25},{id:"bakery",l:"Bakery trip",e:"🧁",c:30},{id:"takeaway",l:"Takeaway night",e:"🍕",c:40},
+  {id:"puzzle",l:"New puzzle",e:"🧩",c:45},{id:"movie",l:"Movie night",e:"🎬",c:50},{id:"sleepin",l:"Sleep-in",e:"😴",c:60},{id:"book",l:"New book",e:"📚",c:70},
+  {id:"bowling",l:"Bowling or mini golf",e:"🎳",c:120},{id:"dinner",l:"Dinner out",e:"🍽️",c:150},{id:"lego",l:"Lego set",e:"🧱",c:180},
+  {id:"massage",l:"Massage",e:"💆",c:200},{id:"farm",l:"Petting farm visit",e:"🐐",c:250},{id:"daytrip",l:"Day trip",e:"🌳",c:300},
+  {id:"planetarium",l:"Planetarium visit",e:"🌌",c:350},
+  {id:"aquarium",l:"Aquarium visit",e:"🐠",c:450},{id:"zoo",l:"Zoo visit",e:"🦁",c:500},{id:"train",l:"Train ride day",e:"🚂",c:550},
+  {id:"themepark",l:"Theme park day",e:"🎢",c:600},{id:"spa",l:"Spa day",e:"🧖",c:800},{id:"weekend",l:"Weekend away",e:"🏕️",c:1000}],RK="blocks:rewards:v1",pick=null,justClaimed=null,lastClaim=null,rmArm=null,CUSTOM=[],vCur=null,vFrom=null;
 function allR(){return REWARDS.concat(CUSTOM)}
+var TIERS=[{id:"small",l:"Small",max:20},{id:"medium",l:"Medium",max:99},{id:"big",l:"Big",max:399},{id:"stretch",l:"Stretch",max:Infinity}],tierOpen={},tierNow={},rTier="small";
+function tierOf(r){if(r.custom)return r.t;for(var i=0;i<TIERS.length;i++)if(r.c<=TIERS[i].max)return TIERS[i].id}
+function tierCost(t){var c=REWARDS.filter(function(r){return tierOf(r)===t}).map(function(r){return r.c}).sort(function(a,b){return a-b}),m=c.length>>1;
+  return c.length%2?c[m]:Math.round((c[m-1]+c[m])/2)}
+function okTier(t){return TIERS.some(function(x){return x.id===t})}
 function rew(id){return allR().filter(function(r){return r.id===id})[0]}
 function str(x,max){return typeof x==="string"&&x.trim()?x.trim().slice(0,max):""}
 function okCost(x){return Number.isInteger(x)&&x>=1&&x<=99999}
 var rw=(function(){var v=null;try{v=JSON.parse(localStorage.getItem(RK)||"null")}catch(e){}if(!v||typeof v!=="object"||Array.isArray(v))v={};
   var seen=Object.create(null);REWARDS.forEach(function(r){seen[r.id]=1});
-  (Array.isArray(v.custom)?v.custom:[]).forEach(function(r){if(CUSTOM.length<50&&r&&typeof r==="object"&&IDRE.test(String(r.id))&&!seen[r.id]&&str(r.l,40)&&okCost(r.c)){seen[r.id]=1;CUSTOM.push({id:String(r.id),l:str(r.l,40),e:str(r.e,16)||"🎁",c:r.c,custom:true})}});
+  (Array.isArray(v.custom)?v.custom:[]).forEach(function(r){if(CUSTOM.length<50&&r&&typeof r==="object"&&IDRE.test(String(r.id))&&!seen[r.id]&&str(r.l,40)&&(okTier(r.t)||okCost(r.c))){var t=okTier(r.t)?r.t:tierOf({c:r.c});seen[r.id]=1;CUSTOM.push({id:String(r.id),l:str(r.l,40),e:str(r.e,16)||"🎁",t:t,c:tierCost(t),custom:true})}});
   var al=Object.create(null),a=v.alloc&&typeof v.alloc==="object"&&!Array.isArray(v.alloc)?v.alloc:{};
   Object.keys(a).forEach(function(k){if(IDRE.test(k)&&!gone[k]&&rew(a[k]))al[k]=a[k]});
   var sp=Array.isArray(v.spent)?v.spent.filter(function(x){return typeof x==="string"&&IDRE.test(x)&&!gone[x]}):[];
@@ -269,9 +286,10 @@ function renderRewards(){
   prune();var fr=free(),h="";
   var bf=bankFree();$("spend").textContent=pl(fr.reduce(function(s,x){return s+x.n},0)+bf)+" to spend";
   $("bank").innerHTML="<span class='emo' aria-hidden='true'>🏦</span> Star bank <b class='gold'>★ "+rw.bank+"</b> <span class='mute'>"+(rw.bank?(banked()?banked()+" in use. ":"")+"Spare stars from unlocks.":"Spare stars from unlocks land here.")+"</span>";
-  allR().forEach(function(r){
+  var cards={};
+  allR().forEach(function(r){var h="";
     var a=allocTo(r.id),full=a.n>=r.c,cl=rw.claims.filter(function(c){return c.r===r.id});
-    h+="<div class='rw' data-reward='"+esc(r.id)+"'><div class='sh'><div><span class='emo' aria-hidden='true'>"+esc(r.e)+"</span> "+esc(r.l)+" <span class='mute'>★ "+r.c+"</span></div><span class='mute'>"+Math.min(a.n,r.c)+" / "+r.c+"</span></div>";
+    h+="<div class='rw' data-reward='"+esc(r.id)+"'"+(r.custom?" data-custom":"")+"><div class='sh'><div><span class='emo' aria-hidden='true'>"+esc(r.e)+"</span> "+esc(r.l)+" <span class='mute'>★ "+r.c+"</span></div><span class='mute'>"+Math.min(a.n,r.c)+" / "+r.c+"</span></div>";
     h+="<div class='bar'><i style='width:"+Math.min(100,a.n/r.c*100)+"%'></i></div>";
     if(a.ids.length||a.bank){h+="<div class='chips'>";if(a.bank)h+="<button class='chip' data-unbank='"+esc(r.id)+"' aria-label='Put "+pl(a.bank)+" back in the star bank'>🏦 Star bank <b>★ "+a.bank+"</b> ✕</button>";a.ids.forEach(function(id){var t=unit(id);h+="<button class='chip' data-unalloc='"+esc(id)+"' aria-label='Take "+esc(t.t)+" off "+esc(r.l)+"'>"+esc(t.t)+" <b>★ "+t.n+"</b> ✕</button>"});h+="</div>"}
     if(full){h+="<button class='add' type='button' data-claim='"+esc(r.id)+"'>Unlock "+esc(r.l)+"</button>";
@@ -284,7 +302,16 @@ function renderRewards(){
     if(r.custom)h+="<button class='lnk' type='button' data-rmr='"+esc(r.id)+"'>"+(rmArm===r.id?"Tap again to remove "+esc(r.l):"Remove reward")+"</button>";
     if(justClaimed===r.id)h+="<p class='note'>Unlocked. Enjoy your "+esc(r.l.toLowerCase())+"! "+esc(r.e)+" <button class='lnk' type='button' data-voucher='"+esc(lastClaim)+"'>Open voucher</button></p>";
     else if(cl.length)h+="<p class='mute note'>Unlocked "+plw(cl.length,"time")+", last on "+esc(fd(cl[cl.length-1].d,{day:"numeric",month:"short"}))+"</p>";
-    h+="</div>"});
+    h+="</div>";cards[r.id]=h});
+  var groups=TIERS.map(function(t){return{t:t,rs:allR().filter(function(r){return tierOf(r)===t.id})}});
+  groups.forEach(function(g){if(!g.rs.length)return;
+    var busyN=0,readyN=0,auto=g.t.id==="small";
+    g.rs.forEach(function(r){var a=allocTo(r.id);if(a.n>=r.c)readyN++;else if(a.n>0)busyN++;if(a.n>0||pick===r.id||justClaimed===r.id||rmArm===r.id)auto=true});
+    var open=g.t.id in tierOpen?tierOpen[g.t.id]:auto;tierNow[g.t.id]=open;
+    var cs=g.rs.map(function(r){return r.c}),lo=Math.min.apply(null,cs),hi=Math.max.apply(null,cs);
+    var st=readyN?"<span class='tstat gold'>"+readyN+" ready to unlock</span>":busyN?"<span class='tstat mute'>"+busyN+" in progress</span>":"";
+    h+="<div class='tier' data-tier='"+g.t.id+"'><button class='th' type='button' data-tier-btn='"+g.t.id+"' aria-expanded='"+open+"'><span class='chev' aria-hidden='true'>▸</span><span>"+esc(g.t.l)+" <span class='mute tsum'>"+plw(g.rs.length,"reward")+" · ★ "+(lo===hi?lo:lo+"–"+hi)+"</span></span>"+st+"</button>";
+    h+="<div class='tb'"+(open?"":" hidden")+">";g.rs.forEach(function(r){h+=cards[r.id]});h+="</div></div>"});
   $("rewards").innerHTML=h;
   var v="";rw.claims.slice().reverse().forEach(function(c){v+="<button type='button' data-voucher='"+esc(c.id)+"'><span>"+esc(c.e)+" "+esc(c.l)+" <span class='mute'>"+esc(fd(c.d,{day:"numeric",month:"short",year:"numeric"}))+(c.shared?" · Claimed":"")+"</span></span><b>★ "+c.c+"</b></button>"});
   $("vList").innerHTML=v;$("vSec").hidden=!rw.claims.length;
@@ -314,7 +341,6 @@ function openV(id,from){var c=rw.claims.filter(function(k){return k.id===id})[0]
   $("vDate").textContent="Unlocked "+fd(c.d,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   var h="";c.tasks.forEach(function(t){h+="<li><span>"+esc(t.t)+"</span><b>★ "+t.n+"</b></li>"});
   $("vTasks").innerHTML=h||"<li><span class='mute'>Task list not recorded</span></li>";vMsg("");
-  $("vBody").hidden=false;$("vPic").hidden=true;$("vImg").removeAttribute("src");
   $("voucher").hidden=false;paintV();(c.shared?$("vClose"):$("vShare")).focus()}
 function paintV(){var c=vCur;if(!c)return;$("vShare").hidden=c.shared;$("vDone").hidden=!c.shared;
   $("vDone").textContent=c.shared?"✓ Claimed "+fd(c.sd,{day:"numeric",month:"long",year:"numeric"}):""}
@@ -325,20 +351,22 @@ $("vShare").onclick=function(){var c=vCur;if(!c||c.shared)return;var cv=vImage(c
   if(!url||url.indexOf("data:image/jpeg")!==0){vMsg("Couldn’t make the image here. Take a screenshot of the voucher instead.");return}
   var a=document.createElement("a"),n=vName(c);a.href=url;a.download=n;a.hidden=true;document.body.appendChild(a);a.click();a.remove();
   c.shared=true;c.sd=key(0);save();renderRewards();paintV();$("vClose").focus();
-  $("vImg").src=url;$("vBody").hidden=true;$("vPic").hidden=false;
-  vMsg("Saved "+n+" to your downloads. If nothing downloaded, press and hold the picture to save it. This voucher is now claimed.")};
+  vMsg("Saved "+n+" for sharing.")};
 $("vClose").onclick=closeV;
 $("voucher").addEventListener("click",function(e){if(e.target===$("voucher"))closeV()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeV()});
-function addReward(){var n=$("rName").value.trim(),em=$("rEmo").value.trim(),c=Number($("rCost").value);
+function paintTiers(){var h="";TIERS.forEach(function(t){h+="<button type='button' data-rtier='"+t.id+"' aria-pressed='"+(rTier===t.id)+"'>"+t.l+"<b class='gold'>★ "+tierCost(t.id)+"</b></button>"});$("rTiers").innerHTML=h}
+$("rTiers").addEventListener("click",function(e){var b=e.target.closest("[data-rtier]");if(b){rTier=b.dataset.rtier;paintTiers()}});
+paintTiers();
+function addReward(){var n=$("rName").value.trim(),em=$("rEmo").value.trim(),t=rTier,c=tierCost(t);
   if(!n){$("rMsg").textContent="Give the reward a name.";$("rName").focus();return}
-  if(!okCost(c)){$("rMsg").textContent="Star value must be a whole number from 1 to 99999.";$("rCost").focus();return}
   if(CUSTOM.length>=50){$("rMsg").textContent="That’s the most rewards you can add. Remove one first.";return}
   var id;do{id="c"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36)}while(rew(id));
-  CUSTOM.push({id:id,l:n.slice(0,40),e:em.slice(0,16)||"🎁",c:c,custom:true});
-  $("rName").value="";$("rEmo").value="";$("rCost").value="";$("rMsg").textContent="Added "+n.slice(0,40)+".";render()}
+  CUSTOM.push({id:id,l:n.slice(0,40),e:em.slice(0,16)||"🎁",t:t,c:c,custom:true});tierOpen[t]=true;
+  var tl=TIERS.filter(function(x){return x.id===t})[0].l;
+  $("rName").value="";$("rEmo").value="";$("rMsg").textContent="Added "+n.slice(0,40)+" to "+tl+" (★ "+c+").";render()}
 $("rAdd").onclick=addReward;
-["rName","rEmo","rCost"].forEach(function(i){$(i).addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();addReward()}})});
+["rName","rEmo"].forEach(function(i){$(i).addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();addReward()}})});
 function award(t){stars=stars.filter(function(s){return s.id!==t.id});stars.push({id:t.id,d:key(0),n:t.size})}
 function floatStars(b,n){
   if(!b.animate)return;var w=$("wrap").getBoundingClientRect(),r=b.getBoundingClientRect(),p=document.createElement("div");
@@ -434,6 +462,7 @@ document.addEventListener("click",function(e){
   var x=e.target.closest("[data-del]");if(x){var q=find(x.dataset.del);if(q){tasks=tasks.filter(function(t){return t.id!==q.id});stars=stars.filter(function(s){return s.id!==q.id});rw.spent=rw.spent.filter(function(i){return i!==q.id});render()}return}
   var pk=e.target.closest("[data-pick]");if(pk){pick=pick===pk.dataset.pick?null:pk.dataset.pick;justClaimed=null;render();return}
   var al=e.target.closest("[data-alloc]");if(al){var s=unit(al.dataset.alloc),rr=rew(al.dataset.r);if(s&&rr&&!rw.alloc[s.id]&&!spent(s.id)){rw.alloc[s.id]=rr.id;if(allocTo(rr.id).n>=rr.c)pick=null}justClaimed=null;render();return}
+  var tb=e.target.closest("[data-tier-btn]");if(tb){var tid=tb.dataset.tierBtn;tierOpen[tid]=!tierNow[tid];renderRewards();var nb2=document.querySelector("[data-tier-btn='"+tid+"']");if(nb2)nb2.focus();return}
   var bk=e.target.closest("[data-bank]");if(bk){var RB=rew(bk.dataset.bank);if(RB){var need=RB.c-allocTo(RB.id).n,tk=Math.min(bankFree(),need);if(tk>0){rw.bankAlloc[RB.id]=(rw.bankAlloc[RB.id]||0)+tk;if(allocTo(RB.id).n>=RB.c)pick=null}}justClaimed=null;render();return}
   var ub=e.target.closest("[data-unbank]");if(ub){delete rw.bankAlloc[ub.dataset.unbank];justClaimed=null;render();return}
   var ua=e.target.closest("[data-unalloc]");if(ua){delete rw.alloc[ua.dataset.unalloc];justClaimed=null;render();return}
@@ -442,7 +471,7 @@ document.addEventListener("click",function(e){
     rw.claims.push({id:lastClaim,r:R.id,l:R.l,e:R.e,c:R.c,d:key(0),n:A.n,tasks:(A.bank?[{t:"Star bank",n:A.bank}]:[]).concat(A.ids.map(function(id){var u=unit(id);return{t:u.t,n:u.n}}))});
     A.ids.forEach(function(id){delete rw.alloc[id];rw.spent.push(id)});
     rw.bank-=A.bank;delete rw.bankAlloc[R.id];if(A.n>R.c)rw.bank+=A.n-R.c;justClaimed=R.id;pick=null;audio();ding();render();
-    var nb=document.querySelector("[data-reward='"+R.id+"']");if(nb)nb.scrollIntoView({block:"nearest"})}
+    var nb=document.querySelector("[data-reward='"+R.id+"']");if(nb)nb.scrollIntoView({block:"nearest"});openV(lastClaim,lastClaim)}
 });
 var AC=null;
 function audio(){try{if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C()}if(AC&&AC.state==="suspended")AC.resume()}catch(e){}return AC}
