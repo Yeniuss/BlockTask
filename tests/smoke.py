@@ -406,6 +406,37 @@ with sync_playwright() as p:
     check("custom reward opens its tier and counts in the header", opened()["big"] and "Big 8 rewards" in hdr("big") and pg.is_visible("[data-tier=big] .rw[data-custom]"), hdr("big"))
     check("tiers: no page errors", not errs, errs)
     ctx.close()
+
+    # 16. built-in rewards can be removed and brought back
+    seed_t = [{"id": "h1", "title": "Job", "size": 2, "day": "2026-12-02", "done": True}]
+    ctx = b.new_context(timezone_id="UTC", viewport={"width": 400, "height": 900})
+    ctx.clock.install(time=dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc))
+    seed_storage(ctx, {"blocks:v2": json.dumps(seed_t), "blocks:stars:v1": json.dumps([{"id": "h1", "d": "2026-12-02", "n": 2}]),
+                       "blocks:rewards:v1": json.dumps({"bank": 3})})
+    pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.goto(LOCKED); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    T = "[data-reward='treat']"
+    pg.click(T + " [data-pick]"); pg.click("[data-alloc='h1']"); pg.click(T + " [data-bank]"); pg.wait_for_timeout(50)
+    check("built-in rewards have a Remove link", pg.locator(T + " [data-rmr]").count() == 1 and pg.locator("[data-reward='coffee'] [data-rmr]").count() == 1)
+    pg.click(T + " [data-rmr]"); pg.wait_for_timeout(50)
+    check("removing a built-in asks for a second tap", "Tap again to remove Treat" in pg.inner_text(T))
+    pg.click(T + " [data-rmr]"); pg.wait_for_timeout(50)
+    hdr = " ".join(pg.inner_text("[data-tier-btn='small']").split())
+    check("removed built-in disappears and its tier shrinks", pg.locator(T).count() == 0 and "Small 7 rewards · ★ 5–12" in hdr, hdr)
+    check("stars on a removed reward are freed", pg.inner_text("#spend") == "5 stars to spend" and pg.inner_text("#wk2") == "5")
+    check("tier costs don't change when built-ins are removed", " ".join(pg.inner_text("[data-rtier='small']").split()) == "Small ★ 8")
+    check("a link offers to bring removed rewards back", pg.inner_text("[data-restore]") == "Bring back 1 removed reward")
+    pg.reload(); pg.wait_for_timeout(300); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("removed built-ins stay removed after reload", pg.locator(T).count() == 0 and pg.locator("[data-restore]").count() == 1)
+    pg.click("[data-restore]"); pg.wait_for_timeout(50)
+    check("bring back restores removed rewards", pg.locator(T).count() == 1 and pg.locator("[data-restore]").count() == 0 and "0 / 4" in pg.inner_text(T))
+    check("removing rewards: no page errors", not errs, errs)
+    ctx.close()
+    ctx = b.new_context(viewport={"width": 400, "height": 900})
+    seed_storage(ctx, {"blocks:rewards:v1": json.dumps({"hidden": ["zoo", "nope", 5, "zoo", "<x>"], "alloc": {}, "bankAlloc": {"zoo": 2}, "bank": 2})})
+    pg = ctx.new_page(); pg.goto(LOCKED); pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("bad hidden entries are ignored on load", pg.locator("[data-reward='zoo']").count() == 0 and pg.inner_text("[data-restore]") == "Bring back 1 removed reward"
+          and pg.inner_text("#spend") == "2 stars to spend")
+    ctx.close()
     b.close()
 
 print("\nALL PASSED" if not failures else f"\n{len(failures)} FAILED: {failures}")
