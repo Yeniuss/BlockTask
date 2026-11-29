@@ -5,6 +5,7 @@ A task planner where every task is a block. Pick a size from 1 to 4 blocks, then
 <p>
   <img src="docs/screenshots/today.png" alt="Today view on a phone, with task blocks of different sizes" width="260">
   <img src="docs/screenshots/today-dark.png" alt="The same view in dark mode" width="260">
+  <img src="docs/screenshots/setup.png" alt="First-open questions: what helps you recharge, how big rewards should be, and a typical day" width="260">
   <img src="docs/screenshots/voucher.png" alt="A reward voucher for a Treat, listing the tasks that earned it" width="260">
 </p>
 
@@ -17,7 +18,8 @@ A task planner where every task is a block. Pick a size from 1 to 4 blocks, then
 - **Press and hold to clear.** Hold a block for 0.6 seconds to clear it. A tap does nothing, and sliding your finger off a block cancels. Clearing plays one of six chimes and shows an affirmation.
 - **Duplicate check.** Adding a task that matches an unfinished one is blocked, with an "Add anyway" link.
 - **Gold stars.** One star per block, given to the day you clear the task. The counter at the top right shows every star you haven't spent. The Stars screen shows this week day by day, plus the previous four weeks.
-- **Rewards.** 28 built-in rewards, from 🍦 Treat (4 stars), 🎧 Music on headphones (7) and 🧸 Cosy quiet hour (10), through 🧩 New puzzle (45), 🧱 Lego set (180) and 🌌 Planetarium visit (350), up to 🐠 Aquarium visit (450), 🚂 Train ride day (550) and 🏕️ Weekend away (1000). Rewards are grouped into collapsible tiers (Small, Medium, Big, Stretch), and a tier opens by itself when you're working towards a reward in it. You can also add your own rewards with any name and emoji: pick a tier and the reward costs that tier's typical (median) value. Put cleared tasks towards a reward, then unlock it once it's full. Rewards can be unlocked again and again. Remove any reward you don't want, built-in or your own, and bring removed built-ins back later.
+- **Tailored rewards.** The first time you open it, three quick questions (what helps you recharge, how big rewards should be, and how busy a typical day is) pick rewards that suit you from a library of 65 and set prices to match your pace. Answers stay on the device, and "Tailor my rewards" on the Stars screen changes them any time.
+- **Rewards.** Grouped into collapsible tiers (Small, Medium, Big, Stretch), from 🫖 Tea and a quiet moment and 🍦 Treat up to 🐠 Aquarium visit, 🏕️ Weekend away and 🎈 Hot-air balloon ride. A tier opens by itself when you're working towards a reward in it. Add your own rewards with any name and emoji: pick a tier and it costs that tier's typical (median) value. Put cleared tasks towards a reward, then unlock it once it's full; rewards can be unlocked again and again. Remove any reward you don't want, and show hidden ones again later.
 - **🏦 Star bank.** Stars over a reward's cost go into the bank, ready to put towards any reward.
 - **Vouchers.** Every unlock makes a voucher showing the reward, its star value and the tasks that earned it. It opens as soon as you unlock the reward, and its Share button saves it as a JPG to send on. A shared voucher is marked Claimed.
 - **Fits any screen.** Four columns on phones. In landscape on screens 900px or wider, a two-column layout with five columns of blocks, or six at 1400px or wider. Light and dark mode follow the system.

@@ -31,13 +31,13 @@ rewards = {
     "claims": [{"id": "v1", "r": "treat", "l": "Treat", "e": "🍦", "c": 4, "d": "2026-11-30", "n": 4,
                 "tasks": [{"t": "Laundry", "n": 3}, {"t": "Call Mum", "n": 1}]}],
 }
-DATA = {"blocks:v2": json.dumps(tasks), "blocks:stars:v1": json.dumps(stars), "blocks:rewards:v1": json.dumps(rewards)}
+DATA = {"blocks:prefs:v1": json.dumps({"skipped": True}), "blocks:v2": json.dumps(tasks), "blocks:stars:v1": json.dumps(stars), "blocks:rewards:v1": json.dumps(rewards)}
 
 def page(b, scheme="light", **vp):
     ctx = b.new_context(timezone_id="UTC", color_scheme=scheme, device_scale_factor=2, **vp)
     ctx.clock.install(time=NOW)
     sp = ctx.new_page(); sp.goto(URL)
-    sp.evaluate("d => { for (const k in d) localStorage.setItem(k, d[k]) }", DATA); sp.close()
+    sp.evaluate("d => { for (const k in d) localStorage.setItem(k, d[k]) }", DATA); sp.wait_for_timeout(500); sp.close()
     pg = ctx.new_page(); pg.goto(URL); pg.wait_for_timeout(400)
     return ctx, pg
 
@@ -54,6 +54,11 @@ with sync_playwright() as p:
     pg.evaluate("window.scrollTo(0, 0)"); pg.wait_for_timeout(100); pg.screenshot(path=OUT / "stars.png")
     pg.click("[data-reward='craft'] [data-pick]"); pg.click("#vList button"); pg.wait_for_timeout(300)
     pg.screenshot(path=OUT / "voucher.png"); ctx.close()
+
+    ctx = b.new_context(color_scheme="light", device_scale_factor=2, viewport={"width": 390, "height": 844})
+    pg = ctx.new_page(); pg.goto(URL); pg.wait_for_timeout(300)
+    pg.click("[data-opt='nature']"); pg.click("[data-opt='cosy']"); pg.click("[data-opt='free']")
+    pg.screenshot(path=OUT / "setup.png"); ctx.close()
 
     ctx, pg = page(b, viewport={"width": 1280, "height": 800})
     pg.screenshot(path=OUT / "tablet.png"); ctx.close()

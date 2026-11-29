@@ -108,6 +108,12 @@ h2{font:600 0.9375rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;col
 .vt li{display:flex;justify-content:space-between;gap:0.5rem;padding:0.375rem 0.625rem;background:var(--bg);border-radius:0.5rem;font-size:0.875rem;overflow-wrap:anywhere}
 .vt li b{flex:none;color:var(--gold)}
 .dup{font-size:0.875rem}.dup .lnk{padding:0.25rem 0;margin-left:0.25rem}
+.setup{border:1px solid var(--line);text-align:left}#sTitle:focus{outline:none}.setup .sd{margin:0 0 0.75rem}
+.sq{margin:0.875rem 0}.sqh{font-weight:700;margin-bottom:0.5rem}.sqh .mute{font-weight:400;font-size:0.875rem}
+.opts{display:flex;flex-wrap:wrap;gap:0.375rem}
+.opt{border:2px solid transparent;background:var(--bg);color:var(--ink);border-radius:0.625rem;padding:0.5rem 0.75rem;font:inherit;font-size:0.9375rem;cursor:pointer}
+.opt[aria-pressed="true"]{border-color:var(--ink)}
+.tailor{padding-left:0;margin:-0.25rem 0 0}#tailorMsg:empty{display:none}
 .vc{color:var(--s2);font-weight:800;font-size:1.125rem;margin:1rem 0 0}
 .vb{display:flex;gap:0.5rem;margin-top:1rem}.vb .add{flex:1}
 .emo{font-size:1.25rem;line-height:1;vertical-align:-0.125rem}
@@ -161,6 +167,8 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
     </section>
     <section class="stars" aria-label="Rewards">
       <div class="sh"><div>Rewards</div><span class="mute" id="spend"></span></div>
+      <button class="lnk tailor" type="button" id="tailorBtn">Tailor my rewards</button>
+      <p class="note" id="tailorMsg" role="status"></p>
       <div class="bankline" id="bank"></div>
       <div id="rewards"></div>
       <div class="rw addr" role="group" aria-label="Add your own reward">
@@ -177,6 +185,16 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
     </section>
   </div>
 </main>
+<div class="vwrap" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="sTitle">
+  <div class="voucher setup">
+    <h2 id="sTitle" tabindex="-1">Let’s tailor your rewards</h2>
+    <p class="mute sd">Three quick questions to pick rewards that suit you. Your answers stay on this device.</p>
+    <div class="sq"><div class="sqh">What helps you recharge? <span class="mute">Pick any, or none for a mix</span></div><div class="opts" id="sInt" role="group" aria-label="What helps you recharge"></div></div>
+    <div class="sq"><div class="sqh">Bigger rewards should be…</div><div class="opts" id="sMoney" role="group" aria-label="Bigger rewards should be"></div></div>
+    <div class="sq"><div class="sqh">A typical day is about…</div><div class="opts" id="sPace" role="group" aria-label="A typical day is about"></div></div>
+    <div class="vb"><button class="add" type="button" id="sGo">Tailor my rewards</button><button class="starbtn" type="button" id="sSkip">Skip</button></div>
+  </div>
+</div>
 <div class="vwrap" id="voucher" hidden role="dialog" aria-modal="true" aria-labelledby="vTitle">
   <div class="voucher">
     <div class="vk">Reward voucher</div>
@@ -203,19 +221,87 @@ tasks=tasks.filter(function(t){return t&&typeof t==="object"&&IDRE.test(String(t
 var SK="blocks:stars:v1",stars=arr(SK).filter(function(s){return s&&IDRE.test(String(s.id))&&DRE.test(String(s.d))&&Number.isInteger(s.n)&&s.n>=1&&s.n<=4}).map(function(s){return{id:String(s.id),d:s.d,n:s.n}});
 var gone={};tasks.forEach(function(t){if(t.hid)gone[t.id]=1});tasks=tasks.filter(function(t){return!gone[t.id]});stars=stars.filter(function(s){return!gone[s.id]});
 var REWARDS=[
-  {id:"treat",l:"Treat",e:"🍦",c:4},{id:"snack",l:"Favourite snack",e:"🍫",c:5},{id:"coffee",l:"Fancy coffee",e:"☕",c:6},
-  {id:"music",l:"Music on headphones",e:"🎧",c:7},{id:"episode",l:"Guilt-free episode",e:"📺",c:8},{id:"bath",l:"Long bath",e:"🛁",c:10},
-  {id:"quiet",l:"Cosy quiet hour",e:"🧸",c:10},{id:"games",l:"Hour of games",e:"🎮",c:12},
-  {id:"fidget",l:"New fidget toy",e:"🌀",c:25},{id:"bakery",l:"Bakery trip",e:"🧁",c:30},{id:"takeaway",l:"Takeaway night",e:"🍕",c:40},
-  {id:"puzzle",l:"New puzzle",e:"🧩",c:45},{id:"movie",l:"Movie night",e:"🎬",c:50},{id:"sleepin",l:"Sleep-in",e:"😴",c:60},{id:"book",l:"New book",e:"📚",c:70},
-  {id:"bowling",l:"Bowling or mini golf",e:"🎳",c:120},{id:"dinner",l:"Dinner out",e:"🍽️",c:150},{id:"lego",l:"Lego set",e:"🧱",c:180},
-  {id:"massage",l:"Massage",e:"💆",c:200},{id:"farm",l:"Petting farm visit",e:"🐐",c:250},{id:"daytrip",l:"Day trip",e:"🌳",c:300},
-  {id:"planetarium",l:"Planetarium visit",e:"🌌",c:350},
-  {id:"aquarium",l:"Aquarium visit",e:"🐠",c:450},{id:"zoo",l:"Zoo visit",e:"🦁",c:500},{id:"train",l:"Train ride day",e:"🚂",c:550},
-  {id:"themepark",l:"Theme park day",e:"🎢",c:600},{id:"spa",l:"Spa day",e:"🧖",c:800},{id:"weekend",l:"Weekend away",e:"🏕️",c:1000}],RK="blocks:rewards:v1",pick=null,justClaimed=null,lastClaim=null,rmArm=null,CUSTOM=[],HIDDEN=[],vCur=null,vFrom=null;
+  {id:"treat",l:"Treat",e:"🍦",c:4,g:"food",m:"some",d:1},
+  {id:"tea",l:"Tea and a quiet moment",e:"🫖",c:4,g:"cosy food",m:"free"},
+  {id:"snack",l:"Favourite snack",e:"🍫",c:5,g:"food",m:"some",d:1},
+  {id:"chapter",l:"Chapter in bed",e:"📖",c:5,g:"cosy",m:"free"},
+  {id:"coffee",l:"Fancy coffee",e:"☕",c:6,g:"food out",m:"some",d:1},
+  {id:"slowam",l:"Slow morning",e:"🌅",c:6,g:"cosy",m:"free"},
+  {id:"scroll",l:"Guilt-free scroll",e:"📱",c:6,g:"screens",m:"free"},
+  {id:"music",l:"Music on headphones",e:"🎧",c:7,g:"cosy",m:"free",d:1},
+  {id:"episode",l:"Guilt-free episode",e:"📺",c:8,g:"screens cosy",m:"free",d:1},
+  {id:"walk",l:"Walk somewhere nice",e:"🚶",c:8,g:"nature out",m:"free"},
+  {id:"doodle",l:"Doodle or colouring time",e:"🖍️",c:8,g:"making cosy",m:"free"},
+  {id:"pastry",l:"Pastry from the café",e:"🥐",c:9,g:"food out",m:"some"},
+  {id:"bath",l:"Long bath",e:"🛁",c:10,g:"pamper cosy",m:"free",d:1},
+  {id:"quiet",l:"Cosy quiet hour",e:"🧸",c:10,g:"cosy",m:"free",d:1},
+  {id:"retro",l:"Retro game session",e:"🕹️",c:10,g:"screens",m:"free"},
+  {id:"garden",l:"Potter in the garden",e:"🌱",c:10,g:"nature",m:"free"},
+  {id:"games",l:"Hour of games",e:"🎮",c:12,g:"screens",m:"free",d:1},
+  {id:"craft",l:"Craft hour",e:"🧶",c:12,g:"making",m:"free"},
+  {id:"facemask",l:"Pamper half hour",e:"💅",c:12,g:"pamper",m:"some"},
+  {id:"bake",l:"Bake something",e:"🍪",c:15,g:"food making",m:"some"},
+  {id:"fidget",l:"New fidget toy",e:"🌀",c:25,g:"making cosy",m:"some",d:1},
+  {id:"library",l:"Library or bookshop browse",e:"🏛️",c:25,g:"cosy out",m:"free"},
+  {id:"icecream",l:"Ice-cream outing",e:"🍨",c:28,g:"food out",m:"some"},
+  {id:"bakery",l:"Bakery trip",e:"🧁",c:30,g:"food out",m:"some",d:1},
+  {id:"swim",l:"Swim",e:"🏊",c:30,g:"out",m:"some"},
+  {id:"sunset",l:"Sunrise or sunset walk",e:"🌄",c:30,g:"nature",m:"free"},
+  {id:"boardgame",l:"Board game night",e:"🎲",c:35,g:"cosy screens",m:"free"},
+  {id:"picnic",l:"Picnic in the park",e:"🧺",c:35,g:"nature food out",m:"some"},
+  {id:"homecook",l:"Favourite home-cooked meal",e:"🍲",c:35,g:"food",m:"some"},
+  {id:"takeaway",l:"Takeaway night",e:"🍕",c:40,g:"food",m:"some",d:1},
+  {id:"plant",l:"New houseplant",e:"🪴",c:40,g:"nature",m:"some"},
+  {id:"puzzle",l:"New puzzle",e:"🧩",c:45,g:"making cosy",m:"some",d:1},
+  {id:"homespa",l:"Home spa evening",e:"🧴",c:45,g:"pamper cosy",m:"some"},
+  {id:"movie",l:"Movie night",e:"🎬",c:50,g:"screens cosy",m:"some",d:1},
+  {id:"artkit",l:"Art supplies",e:"🎨",c:55,g:"making",m:"some"},
+  {id:"sleepin",l:"Sleep-in",e:"😴",c:60,g:"cosy pamper",m:"free",d:1},
+  {id:"book",l:"New book",e:"📚",c:70,g:"cosy",m:"some",d:1},
+  {id:"newgame",l:"New game",e:"👾",c:90,g:"screens",m:"some"},
+  {id:"bowling",l:"Bowling or mini golf",e:"🎳",c:120,g:"out",m:"some",d:1},
+  {id:"gallery",l:"Gallery or museum day",e:"🖼️",c:130,g:"out cosy",m:"free"},
+  {id:"dinner",l:"Dinner out",e:"🍽️",c:150,g:"food out",m:"big",d:1},
+  {id:"climb",l:"Climbing session",e:"🧗",c:150,g:"out",m:"some"},
+  {id:"beach",l:"Beach day",e:"🌊",c:160,g:"nature out",m:"free"},
+  {id:"haircut",l:"Haircut somewhere nice",e:"💇",c:160,g:"pamper",m:"some"},
+  {id:"lego",l:"Lego set",e:"🧱",c:180,g:"making",m:"some",d:1},
+  {id:"massage",l:"Massage",e:"💆",c:200,g:"pamper",m:"big",d:1},
+  {id:"pottery",l:"Pottery class",e:"🏺",c:220,g:"making",m:"some"},
+  {id:"kayak",l:"Kayak hire",e:"🛶",c:240,g:"nature out",m:"some"},
+  {id:"farm",l:"Petting farm visit",e:"🐐",c:250,g:"nature out",m:"some",d:1},
+  {id:"hightea",l:"High tea",e:"🍰",c:260,g:"food pamper",m:"big"},
+  {id:"cookclass",l:"Cooking class",e:"👩‍🍳",c:280,g:"food making",m:"big"},
+  {id:"daytrip",l:"Day trip",e:"🌳",c:300,g:"nature out",m:"some",d:1},
+  {id:"planetarium",l:"Planetarium visit",e:"🌌",c:350,g:"out cosy",m:"some",d:1},
+  {id:"riding",l:"Horse riding lesson",e:"🐎",c:420,g:"nature out",m:"big"},
+  {id:"aquarium",l:"Aquarium visit",e:"🐠",c:450,g:"nature out",m:"some",d:1},
+  {id:"boat",l:"Boat or ferry trip",e:"🚤",c:480,g:"nature out",m:"some"},
+  {id:"zoo",l:"Zoo visit",e:"🦁",c:500,g:"nature out",m:"big",d:1},
+  {id:"train",l:"Train ride day",e:"🚂",c:550,g:"out",m:"big",d:1},
+  {id:"themepark",l:"Theme park day",e:"🎢",c:600,g:"out",m:"big",d:1},
+  {id:"tasting",l:"Tasting menu",e:"🥂",c:650,g:"food",m:"big"},
+  {id:"hotel",l:"Night away in a hotel",e:"🏨",c:700,g:"pamper out",m:"big"},
+  {id:"spa",l:"Spa day",e:"🧖",c:800,g:"pamper",m:"big",d:1},
+  {id:"cabin",l:"Cabin getaway",e:"🌲",c:900,g:"nature cosy",m:"big"},
+  {id:"weekend",l:"Weekend away",e:"🏕️",c:1000,g:"out nature",m:"big",d:1},
+  {id:"balloon",l:"Hot-air balloon ride",e:"🎈",c:1500,g:"out",m:"big"}],RK="blocks:rewards:v1",pick=null,justClaimed=null,lastClaim=null,rmArm=null,CUSTOM=[],HIDDEN=[],vCur=null,vFrom=null;
+REWARDS.forEach(function(r){r.b=r.c;r.g=r.g.split(" ")});
+var INTERESTS=[{id:"cosy",l:"Quiet and cosy",e:"🧸"},{id:"food",l:"Food treats",e:"🍕"},{id:"screens",l:"Screens and games",e:"🎮"},{id:"making",l:"Making and building",e:"🧱"},
+  {id:"nature",l:"Nature and animals",e:"🌳"},{id:"out",l:"Getting out and about",e:"🚂"},{id:"pamper",l:"Pampering",e:"🛁"}];
+var MONEY=[{id:"free",l:"Mostly free"},{id:"some",l:"Some spending"},{id:"big",l:"Big days out"}];
+var PACE=[{id:"light",l:"Up to 5 blocks",m:0.5},{id:"steady",l:"About 6 to 10",m:1},{id:"full",l:"More than 10",m:1.5}];
+var PK="blocks:prefs:v1",STORE=(function(){try{localStorage.setItem("blocks:t","1");localStorage.removeItem("blocks:t");return true}catch(e){return false}})();
+function oneOf(list,id){return list.some(function(x){return x.id===id})}
+var PREFS=(function(){var v=null;try{v=JSON.parse(localStorage.getItem(PK)||"null")}catch(e){}if(!v||typeof v!=="object"||Array.isArray(v))return null;
+  return{interests:Array.isArray(v.interests)?v.interests.filter(function(i,n,a){return oneOf(INTERESTS,i)&&a.indexOf(i)===n}):[],
+    money:oneOf(MONEY,v.money)?v.money:"some",pace:oneOf(PACE,v.pace)?v.pace:"steady",skipped:v.skipped===true}})();
+function nice(v){return v<20?Math.max(1,Math.round(v)):v<100?Math.max(20,Math.round(v/5)*5):Math.round(v/10)*10}
+function applyPace(){var m=PACE.filter(function(p){return p.id===(PREFS?PREFS.pace:"steady")})[0].m;REWARDS.forEach(function(r){r.c=m===1?r.b:nice(r.b*m)})}
+applyPace();
 function allR(){return REWARDS.filter(function(r){return HIDDEN.indexOf(r.id)<0}).concat(CUSTOM)}
 var TIERS=[{id:"small",l:"Small",max:20},{id:"medium",l:"Medium",max:99},{id:"big",l:"Big",max:399},{id:"stretch",l:"Stretch",max:Infinity}],tierOpen={},tierNow={},rTier="small";
-function tierOf(r){if(r.custom)return r.t;for(var i=0;i<TIERS.length;i++)if(r.c<=TIERS[i].max)return TIERS[i].id}
+function tierOf(r){if(r.custom)return r.t;var c=r.b||r.c;for(var i=0;i<TIERS.length;i++)if(c<=TIERS[i].max)return TIERS[i].id}
 function tierCost(t){var c=REWARDS.filter(function(r){return tierOf(r)===t}).map(function(r){return r.c}).sort(function(a,b){return a-b}),m=c.length>>1;
   return c.length%2?c[m]:Math.round((c[m-1]+c[m])/2)}
 function okTier(t){return TIERS.some(function(x){return x.id===t})}
@@ -242,8 +328,20 @@ var rw=(function(){var v=null;try{v=JSON.parse(localStorage.getItem(RK)||"null")
   var b0=v.bankAlloc&&typeof v.bankAlloc==="object"&&!Array.isArray(v.bankAlloc)?v.bankAlloc:{};
   Object.keys(b0).forEach(function(k){if(rew(k)&&Number.isInteger(b0[k])&&b0[k]>=1)ba[k]=(ba[k]||0)+b0[k]});
   Object.keys(ba).forEach(function(k){var n=Math.min(ba[k],bank-ub);if(n>0){ba[k]=n;ub+=n}else delete ba[k]});
-  return{alloc:al,spent:sp,claims:cl,custom:CUSTOM,hidden:HIDDEN,bank:bank,bankAlloc:ba}})();
-function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(SK,JSON.stringify(stars));localStorage.setItem(RK,JSON.stringify(rw))}catch(e){}}
+  return{alloc:al,spent:sp,claims:cl,custom:CUSTOM,hidden:HIDDEN,bank:bank,bankAlloc:ba,lib:v.lib}})();
+function inUse(id){return Object.keys(rw.alloc).some(function(k){return rw.alloc[k]===id})||!!rw.bankAlloc[id]}
+if(rw.lib!==2){REWARDS.forEach(function(r){if(!r.d&&HIDDEN.indexOf(r.id)<0&&!inUse(r.id))HIDDEN.push(r.id)});rw.lib=2}
+function tailor(p){var want=p.interests.length?p.interests:INTERESTS.map(function(i){return i.id}),
+    okM=p.money==="free"?["free"]:p.money==="some"?["free","some"]:["free","some","big"],keep={};
+  function score(r){return r.g.filter(function(x){return want.indexOf(x)>-1}).length}
+  TIERS.forEach(function(t){var inT=REWARDS.filter(function(r){return tierOf(r)===t.id}),
+      a=inT.filter(function(r){return score(r)>0&&okM.indexOf(r.m)>-1}).sort(function(x,y){return score(y)-score(x)||x.b-y.b}).slice(0,8);
+    [inT.filter(function(r){return okM.indexOf(r.m)>-1}),inT].forEach(function(more){more.forEach(function(r){if(a.length<3&&a.indexOf(r)<0)a.push(r)})});
+    a.forEach(function(r){keep[r.id]=1})});
+  HIDDEN.length=0;REWARDS.forEach(function(r){if(!keep[r.id]&&!inUse(r.id))HIDDEN.push(r.id)});
+  return REWARDS.length-HIDDEN.length}
+function savePrefs(){try{localStorage.setItem(PK,JSON.stringify(PREFS))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(SK,JSON.stringify(stars));localStorage.setItem(RK,JSON.stringify(rw));if(PREFS)localStorage.setItem(PK,JSON.stringify(PREFS))}catch(e){}}
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function key(off){var d=new Date();d.setDate(d.getDate()+off);return dk(d)}
@@ -314,7 +412,7 @@ function renderRewards(){
     var st=readyN?"<span class='tstat gold'>"+readyN+" ready to unlock</span>":busyN?"<span class='tstat mute'>"+busyN+" in progress</span>":"";
     h+="<div class='tier' data-tier='"+g.t.id+"'><button class='th' type='button' data-tier-btn='"+g.t.id+"' aria-expanded='"+open+"'><span class='chev' aria-hidden='true'>▸</span><span>"+esc(g.t.l)+" <span class='mute tsum'>"+plw(g.rs.length,"reward")+" · ★ "+(lo===hi?lo:lo+"–"+hi)+"</span></span>"+st+"</button>";
     h+="<div class='tb'"+(open?"":" hidden")+">";g.rs.forEach(function(r){h+=cards[r.id]});h+="</div></div>"});
-  if(HIDDEN.length)h+="<button class='lnk restore' type='button' data-restore>Bring back "+plw(HIDDEN.length,"removed reward")+"</button>";
+  if(HIDDEN.length)h+="<button class='lnk restore' type='button' data-restore>Show "+plw(HIDDEN.length,"hidden reward")+"</button>";
   $("rewards").innerHTML=h;
   var v="";rw.claims.slice().reverse().forEach(function(c){v+="<button type='button' data-voucher='"+esc(c.id)+"'><span>"+esc(c.e)+" "+esc(c.l)+" <span class='mute'>"+esc(fd(c.d,{day:"numeric",month:"short",year:"numeric"}))+(c.shared?" · Claimed":"")+"</span></span><b>★ "+c.c+"</b></button>"});
   $("vList").innerHTML=v;$("vSec").hidden=!rw.claims.length;
@@ -357,7 +455,7 @@ $("vShare").onclick=function(){var c=vCur;if(!c||c.shared)return;var cv=vImage(c
   vMsg("Saved "+n+" for sharing.")};
 $("vClose").onclick=closeV;
 $("voucher").addEventListener("click",function(e){if(e.target===$("voucher"))closeV()});
-document.addEventListener("keydown",function(e){if(e.key==="Escape")closeV()});
+document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;if(!$("setup").hidden)$("sSkip").click();else closeV()});
 function paintTiers(){var h="";TIERS.forEach(function(t){h+="<button type='button' data-rtier='"+t.id+"' aria-pressed='"+(rTier===t.id)+"'>"+t.l+"<b class='gold'>★ "+tierCost(t.id)+"</b></button>"});$("rTiers").innerHTML=h}
 $("rTiers").addEventListener("click",function(e){var b=e.target.closest("[data-rtier]");if(b){rTier=b.dataset.rtier;paintTiers()}});
 paintTiers();
@@ -516,7 +614,22 @@ $("name").placeholder=nextAff();
 var lastDay=key(0);
 function rollover(){var t0=key(0);tasks.forEach(function(t){if(!t.done&&t.day<t0)t.day=t0});lastDay=t0}
 function tick(){if(key(0)!==lastDay){rollover();render()}}
+var sAns=null,sFrom=null;
+function paintSetup(){function opts(list,on,multi){return list.map(function(o){return "<button type='button' class='opt' data-opt='"+o.id+"' aria-pressed='"+(multi?on.indexOf(o.id)>-1:on===o.id)+"'>"+(o.e?o.e+" ":"")+o.l+"</button>"}).join("")}
+  $("sInt").innerHTML=opts(INTERESTS,sAns.interests,true);$("sMoney").innerHTML=opts(MONEY,sAns.money);$("sPace").innerHTML=opts(PACE,sAns.pace)}
+function openSetup(from){sFrom=from||null;sAns={interests:PREFS&&!PREFS.skipped?PREFS.interests.slice():[],money:PREFS?PREFS.money:"some",pace:PREFS?PREFS.pace:"steady"};
+  paintSetup();$("setup").hidden=false;$("sTitle").focus()}
+function closeSetup(){$("setup").hidden=true;if(sFrom)sFrom.focus();sFrom=null}
+["sInt","sMoney","sPace"].forEach(function(g){$(g).addEventListener("click",function(e){var b=e.target.closest("[data-opt]");if(!b)return;var id=b.dataset.opt;
+  if(g==="sInt"){var i=sAns.interests.indexOf(id);if(i>-1)sAns.interests.splice(i,1);else sAns.interests.push(id)}else if(g==="sMoney")sAns.money=id;else sAns.pace=id;
+  paintSetup();var nb=$(g).querySelector("[data-opt='"+id+"']");if(nb)nb.focus()})});
+$("sGo").onclick=function(){PREFS={interests:sAns.interests.slice(),money:sAns.money,pace:sAns.pace,skipped:false};savePrefs();applyPace();
+  CUSTOM.forEach(function(c){c.c=tierCost(c.t)});var n=tailor(PREFS);tierOpen={};paintTiers();render();closeSetup();
+  $("tailorMsg").textContent="Picked "+plw(n,"reward")+" for you. The rest are under “Show hidden rewards”."};
+$("sSkip").onclick=function(){if(!PREFS){PREFS={interests:[],money:"some",pace:"steady",skipped:true};savePrefs()}closeSetup()};
+$("tailorBtn").onclick=function(){openSetup($("tailorBtn"))};
 rollover();paintSizes();render();
+if(STORE&&!PREFS)openSetup();
 setInterval(tick,60000);document.addEventListener("visibilitychange",tick);
 })();
 </script>
