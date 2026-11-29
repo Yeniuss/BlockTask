@@ -17,7 +17,7 @@ A task planner where every task is a block. Pick a size from 1 to 4 blocks, then
 - **Press and hold to clear.** Hold a block for 0.6 seconds to clear it. A tap does nothing, and sliding your finger off a block cancels. Clearing plays one of six chimes and shows an affirmation.
 - **Duplicate check.** Adding a task that matches an unfinished one is blocked, with an "Add anyway" link.
 - **Gold stars.** One star per block, given to the day you clear the task. The counter at the top right shows every star you haven't spent. The Stars screen shows this week day by day, plus the previous four weeks.
-- **Rewards.** 🍦 Treat (4 stars) and 🦁 Zoo visit (500 stars), plus any rewards you add with your own name, emoji and star value. Put cleared tasks towards a reward, then unlock it once it's full. Rewards can be unlocked again and again.
+- **Rewards.** 20 built-in rewards, from 🍦 Treat (4 stars) and ☕ Fancy coffee (6) through 🍕 Takeaway night (40) and 💆 Massage (200) up to 🦁 Zoo visit (500) and 🏕️ Weekend away (1000). You can also add your own with any name, emoji and star value. Put cleared tasks towards a reward, then unlock it once it's full. Rewards can be unlocked again and again.
 - **🏦 Star bank.** Stars over a reward's cost go into the bank, ready to put towards any reward.
 - **Vouchers.** Every unlock makes a voucher showing the reward, its star value and the tasks that earned it. Share saves it as a JPG, or you can press and hold the picture to save it. A shared voucher is marked Claimed.
 - **Fits any screen.** Four columns on phones. In landscape on screens 900px or wider, a two-column layout with five columns of blocks, or six at 1400px or wider. Light and dark mode follow the system.
@@ -25,7 +25,7 @@ A task planner where every task is a block. Pick a size from 1 to 4 blocks, then
 
 <details>
 <summary>Stars screen</summary>
-<img src="docs/screenshots/stars.png" alt="Stars screen with the weekly chart, star bank, rewards, a custom Movie night reward and the vouchers list" width="300">
+<img src="docs/screenshots/stars.png" alt="Stars screen with the weekly chart, star bank and the start of the rewards list" width="300">
 </details>
 
 ## Install on Home Assistant

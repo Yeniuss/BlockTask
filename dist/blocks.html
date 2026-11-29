@@ -161,7 +161,7 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
       <div id="rewards"></div>
       <div class="rw addr" role="group" aria-label="Add your own reward">
         <label for="rName">Add your own reward</label>
-        <div class="rrow"><input type="text" id="rEmo" maxlength="8" placeholder="🎁" aria-label="Emoji (optional)" autocomplete="off"><input type="text" id="rName" maxlength="40" placeholder="Movie night" autocomplete="off"></div>
+        <div class="rrow"><input type="text" id="rEmo" maxlength="8" placeholder="🎁" aria-label="Emoji (optional)" autocomplete="off"><input type="text" id="rName" maxlength="40" placeholder="Picnic in the park" autocomplete="off"></div>
         <div class="rrow"><input type="number" id="rCost" min="1" max="99999" step="1" inputmode="numeric" placeholder="Star value" aria-label="Star value"><button class="add" type="button" id="rAdd">Add reward</button></div>
         <p class="mute note" id="rMsg" role="status"></p>
       </div>
@@ -200,7 +200,14 @@ tasks=arr(KEY);if(!tasks.length)tasks=arr("blocks:v1");
 tasks=tasks.filter(function(t){return t&&typeof t==="object"&&IDRE.test(String(t.id))&&typeof t.title==="string"&&DRE.test(String(t.day))&&[1,2,3,4].indexOf(t.size)>-1}).map(function(t){return{id:String(t.id),title:t.title.slice(0,80),size:t.size,day:t.day,done:t.done===true,hid:t.hid===true}});
 var SK="blocks:stars:v1",stars=arr(SK).filter(function(s){return s&&IDRE.test(String(s.id))&&DRE.test(String(s.d))&&Number.isInteger(s.n)&&s.n>=1&&s.n<=4}).map(function(s){return{id:String(s.id),d:s.d,n:s.n}});
 var gone={};tasks.forEach(function(t){if(t.hid)gone[t.id]=1});tasks=tasks.filter(function(t){return!gone[t.id]});stars=stars.filter(function(s){return!gone[s.id]});
-var REWARDS=[{id:"treat",l:"Treat",e:"🍦",c:4},{id:"zoo",l:"Zoo visit",e:"🦁",c:500}],RK="blocks:rewards:v1",pick=null,justClaimed=null,lastClaim=null,rmArm=null,CUSTOM=[],vCur=null,vFrom=null;
+var REWARDS=[
+  {id:"treat",l:"Treat",e:"🍦",c:4},{id:"snack",l:"Favourite snack",e:"🍫",c:5},{id:"coffee",l:"Fancy coffee",e:"☕",c:6},
+  {id:"episode",l:"Guilt-free episode",e:"📺",c:8},{id:"bath",l:"Long bath",e:"🛁",c:10},{id:"games",l:"Hour of games",e:"🎮",c:12},
+  {id:"bakery",l:"Bakery trip",e:"🧁",c:30},{id:"takeaway",l:"Takeaway night",e:"🍕",c:40},{id:"movie",l:"Movie night",e:"🎬",c:50},
+  {id:"sleepin",l:"Sleep-in",e:"😴",c:60},{id:"book",l:"New book",e:"📚",c:70},{id:"bowling",l:"Bowling or mini golf",e:"🎳",c:120},
+  {id:"dinner",l:"Dinner out",e:"🍽️",c:150},{id:"massage",l:"Massage",e:"💆",c:200},{id:"wishlist",l:"Wishlist item",e:"🛍️",c:250},
+  {id:"daytrip",l:"Day trip",e:"🌳",c:300},{id:"concert",l:"Concert or show",e:"🎟️",c:450},{id:"zoo",l:"Zoo visit",e:"🦁",c:500},
+  {id:"themepark",l:"Theme park day",e:"🎢",c:600},{id:"weekend",l:"Weekend away",e:"🏕️",c:1000}],RK="blocks:rewards:v1",pick=null,justClaimed=null,lastClaim=null,rmArm=null,CUSTOM=[],vCur=null,vFrom=null;
 function allR(){return REWARDS.concat(CUSTOM)}
 function rew(id){return allR().filter(function(r){return r.id===id})[0]}
 function str(x,max){return typeof x==="string"&&x.trim()?x.trim().slice(0,max):""}
@@ -272,7 +279,7 @@ function renderRewards(){
   $("bank").innerHTML="<span class='emo' aria-hidden='true'>🏦</span> Star bank <b class='gold'>★ "+rw.bank+"</b> <span class='mute'>"+(rw.bank?(banked()?banked()+" in use. ":"")+"Spare stars from unlocks.":"Spare stars from unlocks land here.")+"</span>";
   allR().forEach(function(r){
     var a=allocTo(r.id),full=a.n>=r.c,cl=rw.claims.filter(function(c){return c.r===r.id});
-    h+="<div class='rw' data-reward='"+esc(r.id)+"'><div class='sh'><div><span class='emo' aria-hidden='true'>"+esc(r.e)+"</span> "+esc(r.l)+" <span class='mute'>★ "+r.c+"</span></div><span class='mute'>"+Math.min(a.n,r.c)+" / "+r.c+"</span></div>";
+    h+="<div class='rw' data-reward='"+esc(r.id)+"'"+(r.custom?" data-custom":"")+"><div class='sh'><div><span class='emo' aria-hidden='true'>"+esc(r.e)+"</span> "+esc(r.l)+" <span class='mute'>★ "+r.c+"</span></div><span class='mute'>"+Math.min(a.n,r.c)+" / "+r.c+"</span></div>";
     h+="<div class='bar'><i style='width:"+Math.min(100,a.n/r.c*100)+"%'></i></div>";
     if(a.ids.length||a.bank){h+="<div class='chips'>";if(a.bank)h+="<button class='chip' data-unbank='"+esc(r.id)+"' aria-label='Put "+pl(a.bank)+" back in the star bank'>🏦 Star bank <b>★ "+a.bank+"</b> ✕</button>";a.ids.forEach(function(id){var t=unit(id);h+="<button class='chip' data-unalloc='"+esc(id)+"' aria-label='Take "+esc(t.t)+" off "+esc(r.l)+"'>"+esc(t.t)+" <b>★ "+t.n+"</b> ✕</button>"});h+="</div>"}
     if(full){h+="<button class='add' type='button' data-claim='"+esc(r.id)+"'>Unlock "+esc(r.l)+"</button>";

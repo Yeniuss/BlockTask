@@ -25,8 +25,8 @@ for i, (t, n, d) in enumerate(cleared):
     tasks.append({"id": f"c{i}", "title": t, "size": n, "day": d, "done": True})
     stars.append({"id": f"c{i}", "d": d, "n": n})
 rewards = {
-    "custom": [{"id": "movie", "l": "Movie night", "e": "🎬", "c": 6}],
-    "alloc": {"c2": "movie", "c3": "movie"},
+    "custom": [{"id": "picnic", "l": "Picnic in the park", "e": "🧺", "c": 6}],
+    "alloc": {"c2": "picnic", "c3": "picnic"},
     "spent": ["c0", "c1"], "bank": 0, "bankAlloc": {},
     "claims": [{"id": "v1", "r": "treat", "l": "Treat", "e": "🍦", "c": 4, "d": "2026-11-30", "n": 4,
                 "tasks": [{"t": "Laundry", "n": 3}, {"t": "Call Mum", "n": 1}]}],
@@ -50,9 +50,9 @@ with sync_playwright() as p:
     ctx, pg = page(b, "dark", **phone); pg.screenshot(path=OUT / "today-dark.png"); ctx.close()
 
     ctx, pg = page(b, **phone)
-    pg.click("#starBtn"); pg.click("[data-reward='movie'] [data-pick]"); pg.wait_for_timeout(200)
-    pg.screenshot(path=OUT / "stars.png", full_page=True)
-    pg.click("[data-reward='movie'] [data-pick]"); pg.click("#vList button"); pg.wait_for_timeout(300)
+    pg.click("#starBtn"); pg.click("[data-reward='picnic'] [data-pick]"); pg.wait_for_timeout(200)
+    pg.screenshot(path=OUT / "stars.png")
+    pg.click("[data-reward='picnic'] [data-pick]"); pg.click("#vList button"); pg.wait_for_timeout(300)
     pg.screenshot(path=OUT / "voucher.png"); ctx.close()
 
     ctx, pg = page(b, viewport={"width": 1280, "height": 800})
