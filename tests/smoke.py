@@ -656,6 +656,24 @@ with sync_playwright() as p:
     check("fixes (storage): no page errors", not errs, errs)
     ctx.close()
 
+    # 20. rewards you have enough stars for get a gold outline
+    ctx, pg, errs = seeded({"blocks:v2": [job("g1")], "blocks:stars:v1": [{"id": "g1", "d": "2026-12-02", "n": 2}],
+                            "blocks:rewards:v1": {"lib": 2, "bank": 3}})
+    pg.click("#starBtn"); pg.wait_for_timeout(200); pg.click("[data-tier-btn='small']"); pg.wait_for_timeout(50)
+    can = lambda rid: pg.evaluate(f"document.querySelector(\"[data-reward='{rid}']\").classList.contains('can')")
+    check("5 spare stars light up rewards costing up to 5", can("treat") and can("snack") and not can("coffee"), [can("treat"), can("snack"), can("coffee")])
+    ol = pg.evaluate("(() => { const e = document.querySelector(\"[data-reward='treat']\"), b = getComputedStyle(e, '::before'); return [b.borderTopStyle, b.borderTopColor, getComputedStyle(e).paddingLeft] })()")
+    gold = pg.evaluate("(() => { const d = document.createElement('i'); d.style.color = 'var(--gold)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c })()")
+    check("the highlight is a gold outline that doesn't move the card's contents", ol[0] == "solid" and ol[1] == gold and ol[2] == "0px", [ol, gold])
+    check("screen readers hear that a reward can be unlocked", "You have enough stars to unlock this." in pg.inner_text("[data-reward='treat']")
+          and "enough stars" not in pg.inner_text("[data-reward='coffee']"))
+    pg.click("[data-reward='treat'] [data-pick]"); pg.click("[data-alloc='g1']"); pg.wait_for_timeout(50)
+    check("stars put on one reward stop lighting up others", can("treat") and not can("snack"), [can("treat"), can("snack")])
+    pg.click("[data-reward='treat'] [data-bank]"); pg.wait_for_timeout(50)  # the picker is still open
+    check("a reward filled to its cost stays outlined next to its Unlock button", can("treat") and pg.locator("[data-reward='treat'] [data-claim]").count() == 1)
+    check("gold outline: no page errors", not errs, errs)
+    ctx.close()
+
     # 13. the build refuses network references the old check missed
     sys.path.insert(0, str(ROOT)); import build
     check("build check catches resource loads", all(build.external_refs(x) for x in ['<img src="a.png">', "background:url(a.png)", "@import 'x'", "//cdn.example.com/x.js'", "new EventSource(u)", 'import("m")', "new Image()"]))

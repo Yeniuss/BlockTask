@@ -103,6 +103,11 @@ h2{font:600 0.9375rem/1 var(--font);color:var(--mute);margin:1.5rem 0 0.625rem}
 #starsView{max-width:36rem;margin:0 auto}
 .rw{padding:0.75rem 0;border-top:1px solid var(--line)}
 .rw:first-child{border-top:0;padding-top:0}
+/* Enough stars to unlock (on the reward or spare): a gold-outlined, lightly tinted box drawn behind the card
+   by ::before, inset so neighbouring boxes never touch and nothing in the card moves. */
+.rw.can{position:relative;isolation:isolate;border-top-color:transparent}
+.rw.can::before{content:"";position:absolute;z-index:-1;top:0.25rem;bottom:0.25rem;left:-0.5rem;right:-0.5rem;border:2px solid var(--gold);border-radius:0.625rem;background:color-mix(in srgb,var(--gold) 8%,transparent);pointer-events:none}
+.rw.can:first-child::before{top:-0.5rem}
 .rw .bar{margin:0 0 0.5rem}.rw .bar i{background:var(--gold)}
 .rw .add{margin-top:0.625rem}
 .tier{border-top:1px solid var(--line)}.tier:first-child{border-top:0}
@@ -450,12 +455,13 @@ function fd(k,o){var p=k.split("-");return new Date(+p[0],p[1]-1,+p[2]).toLocale
 // Reward cards grouped into collapsible tiers, then the star bank line and the Vouchers list.
 function renderRewards(){
   prune();var fr=free(),h="",AL=allocs(),none={n:0,ids:[],bank:0};
-  var bf=bankFree();$("spend").textContent=pl(fr.reduce(function(s,x){return s+x.n},0)+bf)+" to spend";
+  var bf=bankFree(),spare=fr.reduce(function(s,x){return s+x.n},0)+bf;$("spend").textContent=pl(spare)+" to spend";
   $("bank").innerHTML="<span class='emo' aria-hidden='true'>🏦</span> Star bank <b class='gold'>★ "+rw.bank+"</b> <span class='mute'>"+(rw.bank?(banked()?banked()+" in use. ":"")+"Spare stars from unlocks.":"Spare stars from unlocks land here.")+"</span>";
   var cards={};
   allR().forEach(function(r){var h="";
     var a=AL[r.id]||none,full=a.n>=r.c,cl=rw.claims.filter(function(c){return c.r===r.id});
-    h+="<div class='rw' data-reward='"+esc(r.id)+"'"+(r.custom?" data-custom":"")+"><div class='sh'><div><span class='emo' aria-hidden='true'>"+esc(r.e)+"</span> "+esc(r.l)+" <span class='mute'>★ "+r.c+"</span></div><span class='mute'>"+Math.min(a.n,r.c)+" / "+r.c+"</span></div>";
+    var can=a.n+spare>=r.c;
+    h+="<div class='rw"+(can?" can":"")+"' data-reward='"+esc(r.id)+"'"+(r.custom?" data-custom":"")+"><div class='sh'><div><span class='emo' aria-hidden='true'>"+esc(r.e)+"</span> "+esc(r.l)+" <span class='mute'>★ "+r.c+"</span>"+(can?"<span class='sr'> You have enough stars to unlock this.</span>":"")+"</div><span class='mute'>"+Math.min(a.n,r.c)+" / "+r.c+"</span></div>";
     h+="<div class='bar'><i style='width:"+Math.min(100,a.n/r.c*100)+"%'></i></div>";
     if(a.ids.length||a.bank){h+="<div class='chips'>";if(a.bank)h+="<button class='chip' data-unbank='"+esc(r.id)+"' aria-label='Put "+pl(a.bank)+" back in the star bank'>🏦 Star bank <b>★ "+a.bank+"</b> ✕</button>";a.ids.forEach(function(id){var t=unit(id);h+="<button class='chip' data-unalloc='"+esc(id)+"' aria-label='Take "+esc(t.t)+" off "+esc(r.l)+"'>"+esc(t.t)+" <b>★ "+t.n+"</b> ✕</button>"});h+="</div>"}
     if(full){h+="<button class='add' type='button' data-claim='"+esc(r.id)+"'>Unlock "+esc(r.l)+"</button>";
