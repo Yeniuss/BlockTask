@@ -5,6 +5,7 @@ A single-file HTML app. You add tasks, pick a size (1-4 blocks), and each task b
 ## Files
 - `src/blocks.html` is the ONLY file to edit. It holds all HTML, CSS and JS and includes the CSP meta tag.
 - `build.py` writes `dist/blocks.html` (locked, for Home Assistant) and `dist/blocks-preview.html` (same, CSP tag removed, for chat or artifact previews). Never edit `dist/` by hand.
+- `docs/screenshots.py` regenerates the README screenshots in `docs/screenshots/` from sample data. Rerun it after visible UI changes.
 - `tests/smoke.py` runs headless Chromium checks. Run `python3 build.py && python3 tests/smoke.py` after every change; add a check for any new behaviour. The tests need Playwright for Python; where a Chromium for Playwright is already installed (cloud sessions), pip-install the matching Playwright version instead of running `playwright install`.
 
 ## Hard rules
@@ -24,6 +25,8 @@ A single-file HTML app. You add tasks, pick a size (1-4 blocks), and each task b
 - Custom rewards: added on the Stars screen with a name (up to 40 characters), an optional emoji (default 🎁) and a star value (whole number, 1 to 99999), at most 50. Only custom rewards can be removed, which takes two taps and releases their allocated tasks. The built-in Treat and Zoo visit stay.
 - Vouchers: every unlock saves a snapshot (reward name, emoji, star value, date and the tasks with their stars), so vouchers still work after a reward or task is removed. The Vouchers list and the "Open voucher" link after unlocking open a voucher card. Share saves a JPG of the voucher (drawn on a canvas, downloaded through a `data:` link named `voucher-<reward>-<date>.jpg`). After saving, the card is replaced by the JPG as an image, so it can be pressed and held to save it where downloads are blocked (e.g. the Home Assistant iframe). Reopening shows the card again. Once shared, the voucher is marked Claimed (`shared`, `sd`): Share is hidden and it can't be shared again. "Unlocked" means a reward was paid for with stars, and "Claimed" means its voucher has been shared.
 - Six synthesized chimes (Web Audio, no files) play in shuffled order with no repeats until all have played and no back-to-back repeat across reshuffles. Affirmations (15) are shown as the add box placeholder and change only when a task is added or cleared.
+- Block text: if a word is too wide for its block, the block's text shrinks 1px at a time (down to 0.6875rem) until every word fits. Only a word too long even at that size breaks mid-word. This reruns on render, resize and when returning from the Stars tab.
+- Counts always use the right singular or plural ("1 star", "2 stars", "1 of 1 block cleared"). Use `plw(n, word)` or `pl(n)` for any new count. The smoke test scans every screen's text for mistakes.
 - Layout is fluid: lengths are in rem, root font size is `clamp(16px, 12px + .9vmin, 26px)`. Landscape at 900px or wider uses two columns (grid left, add box and Cleared list right) with 5 columns, and 6 at 1400px or wider. Phones use 4 columns.
 - localStorage keys: `blocks:v2` (tasks), `blocks:stars:v1` (stars), `blocks:rewards:v1` (allocations, spent task ids, claims with voucher snapshots, custom rewards, star bank). If `blocks:v2` is empty, tasks are imported from the older `blocks:v1` key.
 
