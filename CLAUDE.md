@@ -5,7 +5,7 @@ A single-file HTML app. You add tasks, pick a size (1-4 blocks), and each task b
 ## Files
 - `src/blocks.html` is the ONLY file to edit. It holds all HTML, CSS and JS and includes the CSP meta tag.
 - `build.py` writes `dist/blocks.html` (locked, for Home Assistant) and `dist/blocks-preview.html` (same, CSP tag removed, for chat or artifact previews). Never edit `dist/` by hand.
-- `tests/smoke.py` runs headless Chromium checks. Run `python3 build.py && python3 tests/smoke.py` after every change; add a check for any new behaviour.
+- `tests/smoke.py` runs headless Chromium checks. Run `python3 build.py && python3 tests/smoke.py` after every change; add a check for any new behaviour. The tests need Playwright for Python; where a Chromium for Playwright is already installed (cloud sessions), pip-install the matching Playwright version instead of running `playwright install`.
 
 ## Hard rules
 - No external communication of any kind: no URLs, fetch/XHR/WebSocket, external fonts, scripts, images or `<link href>`. Use system fonts. `build.py` fails if one appears. The CSP meta tag in the source must stay.
@@ -16,12 +16,12 @@ A single-file HTML app. You add tasks, pick a size (1-4 blocks), and each task b
 ## Behaviour decisions
 - Opens on Today. Tabs are Today (left) and Tomorrow (right). New tasks go on whichever day is being viewed.
 - Unfinished tasks carry over to the new Today at midnight (checked on load, every 60s and on tab focus).
-- Hold to clear takes 600ms. A tap does nothing. The clear animation has a 900ms fallback timer so it cannot lock.
+- Hold to clear takes 600ms. A tap does nothing. Moving the pointer off the block cancels the hold. The clear animation has a 900ms fallback timer so it cannot lock.
 - Stars go to the day the task is cleared, not the day it was planned. Undo takes the stars back. Remove (from the Cleared list) deletes the task and its stars. Tasks that older versions only hid (`hid:true`) are deleted on load.
 - Weeks start Monday. The star counter top right opens the Stars tab (this week by day plus the previous 4 weeks).
 - Six synthesized chimes (Web Audio, no files) play in shuffled order with no repeats until all have played and no back-to-back repeat across reshuffles. Affirmations (15) are shown as the add box placeholder and change only when a task is added or cleared.
 - Layout is fluid: lengths are in rem, root font size is `clamp(16px, 12px + .9vmin, 26px)`. Landscape at 900px or wider uses two columns (grid left, add box and Cleared list right) with 5 columns, and 6 at 1400px or wider. Phones use 4 columns.
-- localStorage keys: `blocks:v2` (tasks), `blocks:stars:v1` (stars).
+- localStorage keys: `blocks:v2` (tasks), `blocks:stars:v1` (stars). If `blocks:v2` is empty, tasks are imported from the older `blocks:v1` key.
 
 ## Deploying to Home Assistant
 Copy `dist/blocks.html` to `/config/www/`. The dashboard is an iframe card with `url: /local/blocks.html?v=N`. Bump `N` on every update, because the Android app caches hard. Settings > Companion App > Troubleshooting > Reset frontend cache also works. Never clear the app's data, as that also wipes saved tasks.

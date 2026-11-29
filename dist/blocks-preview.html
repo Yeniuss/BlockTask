@@ -7,10 +7,10 @@
 <title>Blocks</title>
 
 <style>
-:root{--bg:#EEF1F5;--surf:#fff;--ink:#1B2433;--mute:#667186;--line:#D6DCE6;--s1:#5B8DEF;--s2:#2FB38E;--s3:#EBA82B;--s4:#EC6461;--on:#fff;--onl:#1B2433;
+:root{--bg:#EEF1F5;--surf:#fff;--ink:#1B2433;--mute:#667186;--line:#D6DCE6;--s1:#5B8DEF;--s2:#2FB38E;--s3:#EBA82B;--s4:#EC6461;--onl:#1B2433;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161F;--surf:#1B2230;--ink:#E8ECF4;--mute:#98A3B8;--line:#2B3446;--s1:#6C9AF5;--s2:#3FC39C;--s3:#F2B33D;--s4:#F2736F;--on:#10141C;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#12161F;--surf:#1B2230;--ink:#E8ECF4;--mute:#98A3B8;--line:#2B3446;--s1:#6C9AF5;--s2:#3FC39C;--s3:#F2B33D;--s4:#F2736F;--on:#10141C;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161F;--surf:#1B2230;--ink:#E8ECF4;--mute:#98A3B8;--line:#2B3446;--s1:#6C9AF5;--s2:#3FC39C;--s3:#F2B33D;--s4:#F2736F;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161F;--surf:#1B2230;--ink:#E8ECF4;--mute:#98A3B8;--line:#2B3446;--s1:#6C9AF5;--s2:#3FC39C;--s3:#F2B33D;--s4:#F2736F;color-scheme:dark}
 html{font-size:clamp(16px,calc(12px + .9vmin),26px);scroll-padding-top:env(safe-area-inset-top,0px)}
 *,*::before,*::after{box-sizing:inherit}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -72,7 +72,7 @@ input[type=text]{width:100%;padding:0.75rem;border:1px solid var(--line);border-
 .mini.h{width:1.375rem;flex-wrap:wrap;align-content:center}
 .add{width:100%;padding:0.75rem;border:0;border-radius:0.625rem;background:var(--ink);color:var(--bg);font:inherit;font-weight:700;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-h2{font:600 0.9375rem/1 system-ui,sans-serif;color:var(--mute);margin:1.5rem 0 0.625rem}
+h2{font:600 0.9375rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--mute);margin:1.5rem 0 0.625rem}
 .done{list-style:none;margin:0;padding:0;display:grid;gap:0.5rem}
 .done li{display:flex;align-items:center;gap:0.625rem;color:var(--mute);padding:0.5rem 0.75rem;border:1px dashed var(--line);border-radius:0.625rem}
 .done li span{flex:1;text-decoration:line-through;overflow-wrap:anywhere}
@@ -91,7 +91,7 @@ h2{font:600 0.9375rem/1 system-ui,sans-serif;color:var(--mute);margin:1.5rem 0 0
 <main>
   <div id="planner">
   <div class="colA">
-  <div class="top"><div><h1 id="title">Tomorrow</h1>
+  <div class="top"><div><h1 id="title">Today</h1>
   <p class="date" id="date"></p></div><button class="starbtn" id="starBtn" aria-label="Gold stars this week. Open star tracker"><span class="g">★</span> <b id="wk2">0</b></button></div>
   <div class="tabs" role="group" aria-label="Day">
     <button id="tToday" aria-pressed="true">Today</button>
@@ -135,7 +135,7 @@ var gone={};tasks.forEach(function(t){if(t.hid)gone[t.id]=1});tasks=tasks.filter
 function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(SK,JSON.stringify(stars))}catch(e){}}
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function key(off){var d=new Date();d.setDate(d.getDate()+off);var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(x<10?"0":"")+x}
+function key(off){var d=new Date();d.setDate(d.getDate()+off);return dk(d)}
 function find(id){return tasks.filter(function(t){return t.id===id})[0]}
 function uid(){var i;do{i=Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36)}while(find(i));return i}
 function minis(n){if(n===4)return "<span class='mini h'><b class='s4' style='grid-column:auto;grid-row:auto'></b><b class='s4' style='grid-column:auto;grid-row:auto'></b><b class='s4' style='grid-column:auto;grid-row:auto'></b><b class='s4' style='grid-column:auto;grid-row:auto'></b></span>";
@@ -226,7 +226,6 @@ $("name").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDe
 $("tTom").onclick=function(){view=1;render()};
 $("tToday").onclick=function(){view=0;render()};
 document.addEventListener("click",function(e){
-  
   var u=e.target.closest("[data-undo]");if(u){var t=find(u.dataset.undo);if(!t)return;t.done=false;stars=stars.filter(function(s){return s.id!==t.id});fresh=t.id;render(rects());return}
   var x=e.target.closest("[data-del]");if(x){var q=find(x.dataset.del);if(q){tasks=tasks.filter(function(t){return t.id!==q.id});stars=stars.filter(function(s){return s.id!==q.id});render()}}
 });
@@ -254,6 +253,7 @@ function stopHold(){if(holdT){clearTimeout(holdT);holdT=null}if(holdB){holdB.cla
 function startHold(b){if(busy||holdB)return;audio();holdB=b;b.classList.add("hold");holdT=setTimeout(function(){var x=holdB;holdT=null;holdB=null;x.classList.remove("hold");clearTask(x)},HOLD)}
 g.addEventListener("pointerdown",function(e){var b=e.target.closest(".blk");if(b&&e.button===0)startHold(b)});
 ["pointerup","pointercancel","pointerleave"].forEach(function(ev){g.addEventListener(ev,stopHold)});
+g.addEventListener("pointermove",function(e){if(!holdB)return;var r=holdB.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)stopHold()});
 g.addEventListener("contextmenu",function(e){e.preventDefault()});
 g.addEventListener("keydown",function(e){var b=e.target.closest(".blk");if(b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();if(!e.repeat)startHold(b)}});
 g.addEventListener("keyup",stopHold);
