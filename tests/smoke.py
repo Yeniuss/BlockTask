@@ -674,7 +674,7 @@ with sync_playwright() as p:
     check("gold outline: no page errors", not errs, errs)
     ctx.close()
 
-    # 21. daily streak, monthly stretch goal, and backup and restore by text
+    # 21. daily streak, monthly stretch task, and backup and restore by text
     days = ["2026-12-02", "2026-12-01", "2026-11-30", "2026-11-26", "2026-11-25", "2026-11-24", "2026-11-23"]
     sk = [{"id": f"k{i}", "d": d, "n": 2} for i, d in enumerate(days)]
     sk_tasks = [{"id": f"k{i}", "title": f"Day {i}", "size": 2, "day": d, "done": True} for i, d in enumerate(days)]
@@ -682,13 +682,17 @@ with sync_playwright() as p:
     check("streak pill counts days in a row up to today", pg.is_visible("#streak") and pg.inner_text("#streak").startswith("🔥 3"), pg.inner_text("#streak"))
     pg.click("#starBtn"); pg.wait_for_timeout(200)
     check("best streak is the longest run", pg.inner_text("#stBest") == "Best 4 days", pg.inner_text("#stBest"))
-    check("stretch goal counts this month against the suggested 350", pg.inner_text("#gCount") == "★ 4 of 350 stars this month", pg.inner_text("#gCount"))
-    pg.click("#gEdit"); pg.fill("#gIn", "4"); pg.click("#gSave"); pg.wait_for_timeout(50)
-    check("a goal can be set and is reached", "Reached" in pg.inner_text("#gLeft") and json.loads(pg.evaluate("localStorage.getItem('blocks:goal:v1')")) == {"n": 4})
+    pg.click("#backBtn"); pg.wait_for_timeout(100)
+    check("the stretch card offers one task for the month", pg.is_visible("#xIn") and "+100 stars" in pg.inner_text("#xs"), pg.inner_text("#xs"))
+    pg.fill("#xIn", "Clear out the garage"); pg.click("#xSet"); pg.wait_for_timeout(50)
+    pg.click("#xDone"); pg.wait_for_timeout(50); pg.click("#xYes"); pg.wait_for_timeout(200)
+    check("finishing the stretch task puts 100 stars in the bank and closes the month", json.loads(pg.evaluate("localStorage.getItem('blocks:rewards:v1')"))["bank"] == 100
+          and "stretch task done" in pg.inner_text("#xs") and pg.locator("#xIn").count() == 0, pg.inner_text("#xs"))
+    pg.click("#starBtn"); pg.wait_for_timeout(200)
     pg.click("#bkTextBtn"); pg.click("#bkCopy"); pg.wait_for_timeout(100)
     txt = pg.input_value("#bkTa"); bk = json.loads(txt)
-    check("backup text holds tasks, stars and the goal", bk["app"] == "blocks" and len(bk["data"]["blocks:v2"]) == 7 and bk["data"]["blocks:goal:v1"] == {"n": 4})
-    check("streak and goal: no page errors", not errs, errs)
+    check("backup text holds tasks, stars and the stretch task", bk["app"] == "blocks" and len(bk["data"]["blocks:v2"]) == 7 and bk["data"]["blocks:stretch:v1"]["m"]["2026-12"]["done"] == "2026-12-02")
+    check("streak and stretch task: no page errors", not errs, errs)
     ctx.close()
     ctx, pg, errs = seeded({"blocks:v2": [job("other", 1, False)]})
     pg.click("#starBtn"); pg.wait_for_timeout(200); pg.click("#bkTextBtn")

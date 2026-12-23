@@ -147,17 +147,18 @@ h2{font:600 0.9375rem/1 var(--font);color:var(--mute);margin:1.5rem 0 0.625rem}
 .tailor{padding-left:0;margin:-0.25rem 0 0}#tailorMsg:empty{display:none}
 .vc{color:var(--okt);font-weight:800;font-size:1.125rem;margin:1rem 0 0}
 .vb{display:flex;gap:0.5rem;margin-top:1rem}.vb .add{flex:1}
-/* Streak pill (planner), monthly stretch goal and backup (Stars screen) */
+/* Streak pill and monthly stretch task (planner), streak, stretch history and backup (Stars screen) */
 .topr{flex:none;display:flex;align-items:center;gap:0.5rem}
 .streak{font-weight:700;white-space:nowrap}.streak.cold{color:var(--mute);font-weight:600}
-.goal{margin-top:0.875rem;padding-top:0.875rem;border-top:1px solid var(--line)}
-#gFill{background:var(--s1)}#gFill.met{background:var(--gold)}
-.gstat .lnk{padding:0 0 0 0.5rem}
-#gForm{margin-top:0.5rem}#gForm input{flex:1;min-width:0}
-#stMsg:empty,#gMsg:empty,#bkMsg:empty,#gHint:empty{display:none}
+.streak .u{font-weight:400;font-size:0.875rem}
+.xs{border-color:var(--gold)}.xs .sh{margin-bottom:0.375rem}.xs .xt{font-weight:700;font-size:1.125rem;margin:0 0 0.25rem;overflow-wrap:anywhere}
+.xs .rrow{margin:0.5rem 0 0}.xs .rrow input{flex:1;min-width:0}.xs .vb{margin-top:0.625rem}.xs .lnk{padding-left:0}
+.xs.won .xt{color:var(--goldt)}.xhist{margin:0.25rem 0 0;padding:0;list-style:none}.xhist li{display:flex;justify-content:space-between;gap:0.5rem;padding:0.375rem 0;border-top:1px solid var(--line);font-size:0.875rem}
+.xhist li span{overflow-wrap:anywhere}.xhist b{flex:none;font-weight:600}
+#stMsg:empty,#bkMsg:empty,#xMsg:empty{display:none}
 textarea{width:100%;min-height:5rem;padding:0.75rem;border:1px solid var(--edge);border-radius:0.625rem;background:var(--bg);color:var(--ink);font:0.8125rem/1.4 var(--font);resize:vertical}
 #bkText,#bkAsk{margin-top:0.75rem}#bkSum{margin:0}.bklnk{padding-left:0;margin-top:0.5rem}
-.gnote{font-weight:600;color:var(--goldt);margin:-0.25rem 0 0.75rem}
+
 .emo{font-size:1.25rem;line-height:1;vertical-align:-0.125rem}
 .rw .lnk{padding-left:0;margin-top:0.25rem}.rw .lnk+.lnk{margin-left:1rem}
 button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
@@ -181,16 +182,16 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
   <div id="planner">
   <div class="colA">
   <div class="top"><div><h1 id="title">Today</h1>
-  <p class="date" id="date"></p></div><div class="topr"><span class="streak" id="streak" hidden></span><button class="starbtn" id="starBtn" aria-label="Gold stars saved. Open star tracker"><span class="g">★</span> <b id="wk2">0</b></button></div></div>
+  <p class="date" id="date"></p></div><div class="topr"><span class="streak cold" id="streak"></span><button class="starbtn" id="starBtn" aria-label="Gold stars saved. Open star tracker"><span class="g">★</span> <b id="wk2">0</b></button></div></div>
   <div class="tabs" role="group" aria-label="Day">
     <button id="tToday" aria-pressed="true">Today</button>
     <button id="tTom" aria-pressed="false">Tomorrow</button>
   </div>
   <div class="stat"><div id="count"></div><span id="left"></span></div>
   <div class="bar"><i id="fill"></i></div>
-  <p class="note gnote" id="gHit" hidden>🏆 You reached this month’s stretch goal!</p>
   <div class="wrap" id="wrap"><div class="grid" id="grid"></div></div>
   <p class="hint">Press and hold a block to clear it.</p>
+  <section class="stars xs" id="xs" aria-label="Monthly stretch task"></section>
   </div>
   <div class="colB">
   <div id="f" role="group" aria-label="Add a task">
@@ -210,18 +211,10 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
       <div class="days" id="days"></div>
       <div class="pw"><span class="mute">Earlier weeks</span><div class="chips" id="past"></div></div>
     </section>
-    <section class="stars" aria-label="Streak and monthly goal">
+    <section class="stars" aria-label="Streak and stretch tasks">
       <div class="sh"><div><span class="big" aria-hidden="true">🔥</span> <b id="stN">0</b> <span class="mute" id="stL">days in a row</span></div><span class="mute" id="stBest"></span></div>
       <p class="mute note" id="stMsg"></p>
-      <div class="goal">
-        <div class="sh"><div>Monthly stretch goal</div><span class="mute" id="gLeft"></span></div>
-        <div class="stat gstat"><div id="gCount"></div><button class="lnk" type="button" id="gEdit" aria-expanded="false">Change goal</button></div>
-        <div class="bar"><i id="gFill"></i></div>
-        <p class="mute note" id="gHint"></p>
-        <div class="rrow" id="gForm" hidden><input type="text" inputmode="numeric" id="gIn" maxlength="5" autocomplete="off" aria-label="Stars to earn each month"><button class="add" type="button" id="gSave">Set goal</button></div>
-        <p class="mute note" id="gMsg" role="status"></p>
-        <div class="pw"><span class="mute">Earlier months</span><div class="chips" id="gPast"></div></div>
-      </div>
+      <div class="pw"><span class="mute">Monthly stretch tasks</span><ul class="xhist" id="xHist"></ul></div>
     </section>
     <section class="stars" aria-label="Rewards">
       <div class="sh"><div>Rewards</div><span class="mute" id="spend"></span></div>
@@ -243,7 +236,7 @@ button.chip{border:0;font:inherit;font-size:0.8125rem;cursor:pointer}
     </section>
     <section class="stars" aria-label="Backup" id="bkSec">
       <div class="sh"><div>Backup</div><span class="mute">Move to another device</span></div>
-      <p class="mute note">One file with your tasks, stars, rewards, vouchers and goal. Restoring a backup replaces everything on this device.</p>
+      <p class="mute note">One file with your tasks, stars, rewards, vouchers and stretch tasks. Restoring a backup replaces everything on this device.</p>
       <div class="vb"><button class="add" type="button" id="bkSave">Save backup file</button><button class="starbtn" type="button" id="bkOpen">Restore from file</button></div>
       <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>
       <button class="lnk bklnk" type="button" id="bkTextBtn" aria-expanded="false">Use text instead</button>
@@ -600,8 +593,7 @@ onEnter($("rName"),addReward);onEnter($("rEmo"),addReward);
 // ===== Planner: clearing, rendering and adding tasks =====
 // Clear, then set after a moment, so the same message twice is still announced.
 function say(t){var e=$("say");e.textContent="";setTimeout(function(){e.textContent=t},50)}
-function award(t){unstar(t.id);var m=mk(0),g=goalN(),b4=monthTotal(m);stars.push({id:t.id,d:key(0),n:t.size});var hit=b4<g&&monthTotal(m)>=g;
-  say("Cleared "+t.title+". "+plw(t.size,"gold star")+" earned."+(hit?" You reached this month’s stretch goal!":""));if(hit)goalHit()}
+function award(t){unstar(t.id);stars.push({id:t.id,d:key(0),n:t.size});say("Cleared "+t.title+". "+plw(t.size,"gold star")+" earned.")}
 function floatStars(b,n){
   if(!b.animate)return;var w=$("wrap").getBoundingClientRect(),r=b.getBoundingClientRect(),p=document.createElement("div");
   p.className="plus";p.textContent="+"+n+" ★";p.style.left=(r.left-w.left+r.width/2)+"px";p.style.top=(r.top-w.top+r.height/2)+"px";$("wrap").appendChild(p);
@@ -744,7 +736,7 @@ g.addEventListener("pointermove",function(e){if(!holdB)return;var r=holdB.getBou
 g.addEventListener("contextmenu",function(e){e.preventDefault()});
 g.addEventListener("keydown",function(e){var b=e.target.closest(".blk");if(b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();if(!e.repeat)startHold(b)}});
 g.addEventListener("keyup",stopHold);
-// ===== Streak and monthly stretch goal =====
+// ===== Streak and monthly stretch task =====
 // Streak: days in a row with at least one block cleared, read from the stars, so Undo takes a day back.
 // A streak that reached yesterday still stands today until midnight ("keep it going").
 function shift(k,n){var p=k.split("-"),d=new Date(+p[0],p[1]-1,+p[2]);d.setDate(d.getDate()+n);return dk(d)}
@@ -752,44 +744,66 @@ function streak(){var s=Object.create(null),t=key(0);stars.forEach(function(x){s
   var d=s[t]?t:shift(t,-1),n=0;while(s[d]){n++;d=shift(d,-1)}
   var best=0,run=0,prev=null;Object.keys(s).sort().forEach(function(k){run=prev&&shift(prev,1)===k?run+1:1;if(run>best)best=run;prev=k});
   return{n:n,today:!!s[t],best:best}}
-// Stretch goal: stars earned in the calendar month. Until the user sets one (blocks:goal:v1) it follows the
-// pace from the setup questions: 175, 350 or 525, a little above the 60 to 80 stars a week the rewards assume.
-var GK="blocks:goal:v1",GOALS={light:175,steady:350,full:525};
-var GOAL=(function(){var v=obj(GK);return v&&Number.isInteger(v.n)&&v.n>=1&&v.n<=99999?v.n:0})();
-function goalN(){return GOAL||GOALS[PREFS?PREFS.pace:"steady"]}
-function saveGoal(){try{if(GOAL)localStorage.setItem(GK,JSON.stringify({n:GOAL}));else localStorage.removeItem(GK)}catch(e){}}
+// Monthly stretch task: one big task per calendar month (blocks:stretch:v1, {m:{"YYYY-MM":{t,set,done,n}}}).
+// It can be reworded until it's done. Marking it done takes two taps, can't be undone, and puts a bonus in the
+// Star bank (100 stars at the steady pace, 50 or 150 for the others). After that, or once the month ends,
+// the next one can only be set from the 1st of the next month. Past months are history on the Stars screen.
+var XK="blocks:stretch:v1",XMRE=/^\d{4}-\d{2}$/,xArm=false,xEdit=false,xSig="";
+var XS=(function(){var v=obj(XK),m={};if(v&&isObj(v.m))Object.keys(v.m).forEach(function(k){var e=v.m[k];
+  if(XMRE.test(k)&&isObj(e)&&str(e.t,80))m[k]={t:str(e.t,80),set:DRE.test(String(e.set))?e.set:k+"-01",done:DRE.test(String(e.done))?e.done:null,n:okCost(e.n)?e.n:0}});
+  return{m:m}})();
+function saveX(){try{localStorage.setItem(XK,JSON.stringify(XS))}catch(e){}}
 function mk(off){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()+off);return dk(d).slice(0,7)}
-function monthTotal(m){return starSum(function(x){return x.d.slice(0,7)===m})}
-var hitT=null;
-function goalHit(){var e=$("gHit");e.hidden=false;clearTimeout(hitT);hitT=setTimeout(function(){e.hidden=true},8000);
-  var b=$("starBtn");if(b.animate&&!calm)b.animate([{transform:"scale(1)"},{transform:"scale(1.4)"},{transform:"scale(1)"}],{duration:700,delay:900})}
+function mName(m,o){var p=m.split("-");return new Date(+p[0],p[1]-1,1).toLocaleDateString(undefined,o||{month:"long"})}
+function xBonus(){return nice(100*byId(PACE,PREFS?PREFS.pace:"steady").m)}
 function renderGoals(){
-  var st=streak(),sp=$("streak");sp.hidden=!st.n;sp.classList.toggle("cold",!st.today);
-  sp.innerHTML="<span aria-hidden='true'>🔥</span> "+st.n+"<span class='sr'> "+(st.n===1?"day":"days")+" in a row"+(st.today?"":". Clear a block today to keep it going")+"</span>";
+  var st=streak(),sp=$("streak");sp.classList.toggle("cold",!st.today);
+  sp.innerHTML="<span aria-hidden='true'>🔥</span> "+st.n+" <span class='u'>"+(st.n===1?"day":"days")+"</span><span class='sr'> in a row"+(st.today?"":". Clear a block today to "+(st.n?"keep it going":"start a streak"))+"</span>";
   $("stN").textContent=st.n;$("stL").textContent=(st.n===1?"day":"days")+" in a row";
   $("stBest").textContent=st.best>1?"Best "+plw(st.best,"day"):"";
   $("stMsg").textContent=!st.n?"Clear at least one block a day to build a streak.":st.today?"You’ve cleared a block today. Keep it going tomorrow.":"Clear a block today to keep your streak going.";
-  var g=goalN(),n=monthTotal(mk(0)),now=new Date(),left=new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-now.getDate()+1;
-  $("gCount").innerHTML="★ <b>"+n+"</b> of "+pl(g)+" this month";
-  $("gFill").style.width=Math.min(100,n/g*100)+"%";$("gFill").classList.toggle("met",n>=g);
-  $("gLeft").textContent=n>=g?"🏆 Reached":plw(left,"day")+" left";
-  $("gHint").textContent=n>=g?"Goal reached. Everything else this month is a bonus.":"About "+pl(Math.ceil((g-n)/left))+" a day gets you there.";
-  var ch="";for(var j=1;j<=3;j++){var m=mk(-j),t=monthTotal(m),p=m.split("-");
-    ch+="<span class='chip'>"+new Date(+p[0],p[1]-1,1).toLocaleDateString(undefined,{month:"short"})+" <b>★ "+t+"</b>"+(t>=g?" 🏆":"")+"</span>"}
-  $("gPast").innerHTML=ch}
-function goalForm(open){$("gForm").hidden=!open;$("gEdit").setAttribute("aria-expanded",String(open));if(open){$("gIn").value=goalN();$("gIn").focus();$("gIn").select()}}
-$("gEdit").onclick=function(){$("gMsg").textContent="";goalForm($("gForm").hidden)};
-function setGoal(){var v=$("gIn").value.replace(/[\s,]/g,"");
-  if(v===""){GOAL=0}else if(/^\d{1,5}$/.test(v)&&+v>=1){GOAL=+v}else{$("gMsg").textContent="Enter a whole number of stars, from 1 to 99999.";return}
-  if(GOAL===GOALS[PREFS?PREFS.pace:"steady"])GOAL=0;
-  saveGoal();goalForm(false);$("gEdit").focus();renderStars();
-  $("gMsg").textContent=GOAL?"Your goal is now "+pl(GOAL)+" a month.":"Your goal is the suggested "+pl(goalN())+" a month."}
-$("gSave").onclick=setGoal;onEnter($("gIn"),setGoal);
+  renderStretch();renderXHist()}
+function renderStretch(force){
+  var m=mk(0),e=XS.m[m],now=new Date(),left=new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-now.getDate()+1,
+    sig=[m,e?e.t:"",e?e.done:"",xArm,xEdit,xBonus(),left].join("|");
+  if(!force&&sig===xSig)return;xSig=sig;
+  var c=$("xs"),h,mon=esc(mName(m));c.classList.toggle("won",!!(e&&e.done));
+  if(!e||xEdit){
+    h="<div class='sh'><div>🏔️ "+mon+" stretch task</div><span class='mute'>+"+pl(xBonus())+"</span></div>"+
+      "<p class='mute note'>"+(e?"Change the wording of this month’s task.":"Pick one big task for "+mon+". Finish it to put "+pl(xBonus())+" in your Star bank. You get one a month.")+"</p>"+
+      "<div class='rrow'><input type='text' id='xIn' maxlength='80' autocomplete='off' placeholder='Clear out the garage' aria-label='Stretch task for "+mon+"'><button class='add' type='button' id='xSet'>"+(e?"Save":"Set task")+"</button></div>"+
+      (e?"<button class='lnk' type='button' id='xCancel'>Cancel</button>":"")}
+  else if(e.done){
+    h="<div class='sh'><div>🏆 "+mon+" stretch task done</div><span class='mute'>+"+pl(e.n)+"</span></div><p class='xt'>"+esc(e.t)+"</p>"+
+      "<p class='mute note'>"+pl(e.n)+" went into your Star bank. Your next stretch task opens on 1 "+esc(mName(mk(1)))+".</p>"}
+  else{
+    h="<div class='sh'><div>🏔️ "+mon+" stretch task</div><span class='mute'>"+plw(left,"day")+" left</span></div><p class='xt'>"+esc(e.t)+"</p>"+
+      (xArm?"<p class='note'>Finished it? This puts "+pl(xBonus())+" in your Star bank and can’t be undone.</p><div class='vb'><button class='add' type='button' id='xYes'>Yes, it’s done</button><button class='starbtn' type='button' id='xNo'>Not yet</button></div>"
+        :"<p class='mute note'>Finish it by the end of "+mon+" for "+pl(xBonus())+".</p><div class='vb'><button class='add' type='button' id='xDone'>Mark as done</button></div><button class='lnk' type='button' id='xRen'>Change wording</button>")}
+  c.innerHTML=h+"<p class='mute note' id='xMsg' role='status'></p>";
+  if(xEdit&&e)$("xIn").value=e.t}
+function xMsg(t){var x=$("xMsg");if(x)x.textContent=t}
+function xSave(){var v=$("xIn").value.trim().replace(/\s+/g," ").slice(0,80);if(!v){xMsg("Type the task first.");$("xIn").focus();return}
+  var m=mk(0),e=XS.m[m];if(e&&e.done)return;
+  if(e)e.t=v;else XS.m[m]={t:v,set:key(0),done:null,n:0};
+  xEdit=false;saveX();renderStretch(true);renderXHist();say((e?"Stretch task changed to ":"Stretch task set: ")+v+".");var b=$("xDone");if(b)b.focus()}
+$("xs").addEventListener("click",function(e){var t=e.target.closest("button");if(!t)return;var en=XS.m[mk(0)];
+  if(t.id==="xSet")xSave();
+  else if(t.id==="xCancel"){xEdit=false;renderStretch(true);$("xRen").focus()}
+  else if(t.id==="xRen"){xEdit=true;renderStretch(true);$("xIn").focus()}
+  else if(t.id==="xDone"){xArm=true;renderStretch(true);$("xNo").focus()}
+  else if(t.id==="xNo"){xArm=false;renderStretch(true);$("xDone").focus()}
+  else if(t.id==="xYes"&&en&&!en.done){en.done=key(0);en.n=xBonus();rw.bank+=en.n;xArm=false;saveX();audio();ding();render();
+    say("Stretch task done. "+pl(en.n)+" added to your Star bank.");var sb=$("starBtn");if(sb.animate&&!calm)sb.animate([{transform:"scale(1)"},{transform:"scale(1.45)"},{transform:"scale(1)"}],{duration:700})}});
+$("xs").addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.id==="xIn"){e.preventDefault();xSave()}});
+function renderXHist(){var h="";for(var j=0;j<4;j++){var m=mk(-j),e=XS.m[m];if(!e&&j===0)continue;
+    h+="<li><span>"+esc(mName(m,{month:"short",year:"numeric"}))+(e?": "+esc(e.t):": none set")+"</span><b class='"+(e&&e.done?"gold":"mute")+"'>"+(e&&e.done?"✓ +"+e.n:e?(j?"Not finished":"In progress"):"")+"</b></li>"}
+  $("xHist").innerHTML=h}
 
 // ===== Backup and restore =====
 // One JSON file (or the same text pasted) that the Home Assistant and GitHub Pages copies both read.
 // Restoring replaces every Blocks key on this device, then reloads, so the usual checks on load run.
-var BKEYS=[KEY,SK,RK,PK,GK],bkPend=null;
+var BKEYS=[KEY,SK,RK,PK,XK],bkPend=null;
 function bkMsg(t){$("bkMsg").textContent=t}
 function backup(){save();var d={};BKEYS.forEach(function(k){try{var v=JSON.parse(localStorage.getItem(k)||"null");if(v!==null)d[k]=v}catch(e){}});
   return JSON.stringify({app:"blocks",v:1,saved:key(0),data:d})}
@@ -815,7 +829,7 @@ $("bkCopy").onclick=function(){var ta=$("bkTa");ta.value=backup();ta.focus();ta.
   try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value).then(done,manual);else if(document.execCommand("copy"))done();else manual()}catch(e){manual()}};
 $("bkPaste").onclick=function(){bkAsk($("bkTa").value)};
 $("bkNo").onclick=function(){bkReset();bkMsg("Nothing changed.");$("bkOpen").focus()};
-$("bkYes").onclick=function(){var b=bkPend;if(!b)return;var old={},all=BKEYS.concat(["blocks:v1"]);
+$("bkYes").onclick=function(){var b=bkPend;if(!b)return;var old={},all=BKEYS.concat(["blocks:v1","blocks:goal:v1"]);
   try{all.forEach(function(k){old[k]=localStorage.getItem(k)});
     all.forEach(function(k){if(b.data[k]!==undefined)localStorage.setItem(k,JSON.stringify(b.data[k]));else localStorage.removeItem(k)})}
   catch(e){try{all.forEach(function(k){if(old[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,old[k])})}catch(e2){}
@@ -824,7 +838,7 @@ $("bkYes").onclick=function(){var b=bkPend;if(!b)return;var old={},all=BKEYS.con
 if(!STORE)$("bkSec").hidden=true;
 
 // ===== Views: planner and Stars screen =====
-function show(v){stopHold();closeV();pick=null;justClaimed=null;rmArm=null;goalForm(false);bkReset();$("gMsg").textContent="";$("bkMsg").textContent="";$("planner").hidden=v;$("starsView").hidden=!v;
+function show(v){stopHold();closeV();pick=null;justClaimed=null;rmArm=null;xArm=false;xEdit=false;renderStretch(true);bkReset();$("bkMsg").textContent="";$("planner").hidden=v;$("starsView").hidden=!v;
   if(v)render();else{$("tailorMsg").textContent="";fitBlocks()}window.scrollTo(0,0);(v?$("backBtn"):$("starBtn")).focus()}
 $("starBtn").onclick=function(){show(true)};
 $("backBtn").onclick=function(){show(false)};
