@@ -674,6 +674,34 @@ with sync_playwright() as p:
     check("gold outline: no page errors", not errs, errs)
     ctx.close()
 
+    # 21. daily streak, monthly stretch goal, and backup and restore by text
+    days = ["2026-12-02", "2026-12-01", "2026-11-30", "2026-11-26", "2026-11-25", "2026-11-24", "2026-11-23"]
+    sk = [{"id": f"k{i}", "d": d, "n": 2} for i, d in enumerate(days)]
+    sk_tasks = [{"id": f"k{i}", "title": f"Day {i}", "size": 2, "day": d, "done": True} for i, d in enumerate(days)]
+    ctx, pg, errs = seeded({"blocks:v2": sk_tasks, "blocks:stars:v1": sk})
+    check("streak pill counts days in a row up to today", pg.is_visible("#streak") and pg.inner_text("#streak").startswith("🔥 3"), pg.inner_text("#streak"))
+    pg.click("#starBtn"); pg.wait_for_timeout(200)
+    check("best streak is the longest run", pg.inner_text("#stBest") == "Best 4 days", pg.inner_text("#stBest"))
+    check("stretch goal counts this month against the suggested 350", pg.inner_text("#gCount") == "★ 4 of 350 stars this month", pg.inner_text("#gCount"))
+    pg.click("#gEdit"); pg.fill("#gIn", "4"); pg.click("#gSave"); pg.wait_for_timeout(50)
+    check("a goal can be set and is reached", "Reached" in pg.inner_text("#gLeft") and json.loads(pg.evaluate("localStorage.getItem('blocks:goal:v1')")) == {"n": 4})
+    pg.click("#bkTextBtn"); pg.click("#bkCopy"); pg.wait_for_timeout(100)
+    txt = pg.input_value("#bkTa"); bk = json.loads(txt)
+    check("backup text holds tasks, stars and the goal", bk["app"] == "blocks" and len(bk["data"]["blocks:v2"]) == 7 and bk["data"]["blocks:goal:v1"] == {"n": 4})
+    check("streak and goal: no page errors", not errs, errs)
+    ctx.close()
+    ctx, pg, errs = seeded({"blocks:v2": [job("other", 1, False)]})
+    pg.click("#starBtn"); pg.wait_for_timeout(200); pg.click("#bkTextBtn")
+    pg.fill("#bkTa", '{"app":"other"}'); pg.click("#bkPaste")
+    check("text that isn't a backup is refused", "isn’t a Blocks backup" in pg.inner_text("#bkMsg") and not pg.is_visible("#bkAsk"))
+    pg.fill("#bkTa", txt); pg.click("#bkPaste")
+    check("restore says what it will bring in before replacing", "7 tasks and 14 stars" in pg.inner_text("#bkSum"), pg.inner_text("#bkSum"))
+    with pg.expect_navigation(): pg.click("#bkYes")
+    pg.wait_for_timeout(300)
+    check("restore replaces this device's data and reloads", pg.inner_text("#streak").startswith("🔥 3") and "Job other" not in pg.inner_text("body"), pg.inner_text("#streak"))
+    check("restore: no page errors", not errs, errs)
+    ctx.close()
+
     # 13. the build refuses network references the old check missed
     sys.path.insert(0, str(ROOT)); import build
     check("build check catches resource loads", all(build.external_refs(x) for x in ['<img src="a.png">', "background:url(a.png)", "@import 'x'", "//cdn.example.com/x.js'", "new EventSource(u)", 'import("m")', "new Image()"]))

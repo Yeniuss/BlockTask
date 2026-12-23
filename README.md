@@ -22,6 +22,9 @@ A task planner where every task is a block. Pick a size from 1 to 4 blocks, then
 - **Rewards.** Grouped into collapsible tiers (Small, Medium, Big, Stretch), from 🫖 Tea and a quiet moment and 🍦 Treat up to 🐠 Aquarium visit, 🏕️ Weekend away and 🎈 Hot-air balloon ride. A tier opens by itself when you're working towards a reward in it. Add your own rewards with any name and emoji: pick a tier and it costs that tier's typical (median) value. Put cleared tasks towards a reward, then unlock it once it's full; rewards can be unlocked again and again. Remove any reward you don't want, and show hidden ones again later.
 - **🏦 Star bank.** Stars over a reward's cost go into the bank, ready to put towards any reward.
 - **Vouchers.** Every unlock makes a voucher showing the reward, its star value and the tasks that earned it. It opens as soon as you unlock the reward, and its Share button saves it as a JPG to send on. A shared voucher is marked Claimed.
+- **🔥 Daily streak.** Days in a row with at least one block cleared, next to the star counter, with your best run on the Stars screen.
+- **Monthly stretch goal.** Stars earned this month against a goal that follows your pace (or set your own), with the stars a day still needed and the last three months.
+- **Backup and restore.** Save everything to one file (or copy it as text) and restore it on another device or address.
 - **Fits any screen.** Four columns on phones. In landscape on screens 900px or wider, a two-column layout with five columns of blocks, or six at 1400px or wider. Light and dark mode follow the system.
 - **Offline and private.** No network requests, fonts or images are loaded from anywhere. Data stays in the browser's local storage.
 
@@ -34,7 +37,7 @@ A task planner where every task is a block. Pick a size from 1 to 4 blocks, then
 
 The repository's GitHub Pages site is the app: open https://yeniuss.github.io/BlockTask/ in Chrome on Android and choose **Install app** (or menu > **Add to Home screen** > **Install**). It opens full screen from its own icon and works with no connection once it has loaded once. Each open with a connection picks up the latest version.
 
-Tasks and stars are kept per address, so the Pages app starts empty even if you've used Blocks in Home Assistant.
+Tasks and stars are kept per address, so the Pages app starts empty even if you've used Blocks in Home Assistant. To move them across, use **Save backup file** on the Stars screen in Home Assistant, then **Restore from file** in the app.
 
 ## Install on Home Assistant
 
