@@ -677,6 +677,12 @@ with sync_playwright() as p:
     # 13. the build refuses network references the old check missed
     sys.path.insert(0, str(ROOT)); import build
     check("build check catches resource loads", all(build.external_refs(x) for x in ['<img src="a.png">', "background:url(a.png)", "@import 'x'", "//cdn.example.com/x.js'", "new EventSource(u)", 'import("m")', "new Image()"]))
+    pages, src = (ROOT / "index.html").read_text(encoding="utf-8"), (ROOT / "src/blocks.html").read_text(encoding="utf-8")
+    check("Pages copy links the manifest and registers the service worker", build.pages_copy(src) == pages and 'rel="manifest"' in pages
+          and "serviceWorker.register('sw.js')" in pages and "manifest-src 'self'" in pages and not build.external_refs(src))
+    man = json.loads((ROOT / "manifest.webmanifest").read_text(encoding="utf-8"))
+    check("manifest icons exist and every path is relative", all((ROOT / i["src"]).exists() for i in man["icons"])
+          and not any(str(v).startswith("/") for v in [man["start_url"], man["scope"]] + [i["src"] for i in man["icons"]]))
     check("build check allows the app's own data: uses", not any(build.external_refs(x) for x in ["cv.toDataURL('image/jpeg')", '<link rel="icon" href="data:,">', "url(data:,x)", "// a comment"]))
     b.close()
 

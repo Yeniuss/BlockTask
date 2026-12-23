@@ -5,11 +5,13 @@ A single-file HTML app. You add tasks, pick a size (1-4 blocks), and each task b
 ## Files
 - `src/blocks.html` is the ONLY file to edit. It holds all HTML, CSS and JS and includes the CSP meta tag.
 - `build.py` writes `dist/blocks.html` (locked, for Home Assistant) and `dist/blocks-preview.html` (same, CSP tag removed, for chat or artifact previews). Never edit `dist/` by hand.
+- `index.html`, `icon-192.png` and `icon-512.png` (repo root) are also written by `build.py`, for GitHub Pages, which serves the root of `main` at https://yeniuss.github.io/BlockTask/. `index.html` is the app with a looser CSP (`manifest-src`, `worker-src`, `img-src 'self'`) and extra head tags: the manifest link, icons, theme colours and the `sw.js` registration. Never edit them by hand.
+- `manifest.webmanifest` and `sw.js` (repo root) are hand-written and make the Pages copy installable. All paths are relative so they work under `/BlockTask/`. `sw.js` is network first and keeps the cached copy when offline or when the site returns an error; bump `CACHE` only if the cached file list changes.
 - `docs/screenshots.py` regenerates the README screenshots in `docs/screenshots/` from sample data. Rerun it after visible UI changes.
 - `tests/smoke.py` runs headless Chromium checks. Run `python3 build.py && python3 tests/smoke.py` after every change; add a check for any new behaviour. Pages start with the setup questions skipped unless created with `setup=True`. Seed test data with `seed_storage()` and reload with `reload()`: start-up scripts may only touch storage on a tab's first load, and the test browser can hand a reloaded page out-of-date storage, which `reload()` detects and repairs. The tests need Playwright for Python; where a Chromium for Playwright is already installed (cloud sessions), pip-install the matching Playwright version instead of running `playwright install`.
 
 ## Hard rules
-- No external communication of any kind: no URLs, fetch/XHR/WebSocket, external fonts, scripts, images or `<link href>`. Use system fonts. `build.py` fails if one appears (URLs, network APIs, resource-loading tags, `url()` and `@import`); the preview build has no CSP, so this check is its only guard. The CSP meta tag in the source must stay.
+- No external communication of any kind: no URLs, fetch/XHR/WebSocket, external fonts, scripts, images or `<link href>`. Use system fonts. `build.py` fails if one appears (URLs, network APIs, resource-loading tags, `url()` and `@import`); the preview build has no CSP, so this check is its only guard. The CSP meta tag in the source must stay. The one exception is the Pages copy, whose head tags come only from `build.py` (`PAGES_HEAD`): the source itself still names no file or network API.
 - No `<form>` elements. The chat preview sandbox blocks form submission, so adding is done by a button plus an Enter-key handler.
 - Escape all user text with `esc()` (it also escapes `'`), including inside attributes. Validate everything read from localStorage on load.
 - Keep it one file with no build tooling or dependencies.
@@ -33,11 +35,14 @@ A single-file HTML app. You add tasks, pick a size (1-4 blocks), and each task b
 - Layout is fluid: lengths are in rem, root font size is `clamp(16px, 12px + .9vmin, 26px)`. Landscape at 900px or wider uses two columns (grid left, add box and Cleared list right) with 5 columns, and 6 at 1400px or wider. Phones use 4 columns.
 - localStorage keys: `blocks:v2` (tasks), `blocks:stars:v1` (stars), `blocks:rewards:v1` (allocations, spent task ids, claims with voucher snapshots, custom rewards, hidden built-ins, built-ins removed by hand, star bank), `blocks:prefs:v1` (setup answers). If `blocks:v2` is empty, tasks are imported from the older `blocks:v1` key.
 
-## Deploying to Home Assistant
+## Deploying
+GitHub Pages: push `main` after `python3 build.py`; the site rebuilds itself. Installed apps update on their next open with a connection.
+
+Home Assistant:
 Copy `dist/blocks.html` to `/config/www/`. The dashboard is an iframe card with `url: /local/blocks.html?v=N`. Bump `N` on every update, because the Android app caches hard. Settings > Companion App > Troubleshooting > Reset frontend cache also works. Never clear the app's data, as that also wipes saved tasks.
 
 ## Known limits
-- Data is per browser or device and is not shared between phone and tablet.
+- Data is per browser or device and is not shared between phone and tablet. It is also per address, so the Pages app and the Home Assistant page don't share data, and there is no export or import yet.
 - Chat preview cannot store data, so tasks reset on close. That is expected.
 - Chimes have not been verified by ear. Only the note sequences are tested.
 - The Android and iPhone wrappers were dropped. HTML only.

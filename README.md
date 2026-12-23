@@ -30,6 +30,12 @@ A task planner where every task is a block. Pick a size from 1 to 4 blocks, then
 <img src="docs/screenshots/stars.png" alt="Stars screen with the weekly chart, star bank and the start of the rewards list" width="300">
 </details>
 
+## Install as an app
+
+The repository's GitHub Pages site is the app: open https://yeniuss.github.io/BlockTask/ in Chrome on Android and choose **Install app** (or menu > **Add to Home screen** > **Install**). It opens full screen from its own icon and works with no connection once it has loaded once. Each open with a connection picks up the latest version.
+
+Tasks and stars are kept per address, so the Pages app starts empty even if you've used Blocks in Home Assistant.
+
 ## Install on Home Assistant
 
 1. Copy `dist/blocks.html` to `/config/www/` on your Home Assistant server.
@@ -48,7 +54,7 @@ All the code lives in `src/blocks.html`. Don't edit `dist/` by hand. After every
 python3 build.py && python3 tests/smoke.py
 ```
 
-- `build.py` writes `dist/blocks.html` (for Home Assistant, with a strict Content Security Policy) and `dist/blocks-preview.html` (the same file without the policy, for chat or artifact previews). It fails if any external reference appears.
+- `build.py` writes `dist/blocks.html` (for Home Assistant, with a strict Content Security Policy) and `dist/blocks-preview.html` (the same file without the policy, for chat or artifact previews). It also writes `index.html` and the icons for GitHub Pages (the same app plus a manifest link and service worker registration). It fails if any external reference appears in the app itself. `manifest.webmanifest` and `sw.js` are edited by hand.
 - `tests/smoke.py` runs headless Chromium checks of the app's behaviour. It needs Playwright for Python: `pip install playwright && playwright install chromium`. If a Chromium for Playwright is already installed, skip `playwright install` and pip-install the Playwright version that matches it.
 - `docs/screenshots.py` regenerates the screenshots above from sample data: `python3 build.py && python3 docs/screenshots.py`.
 
